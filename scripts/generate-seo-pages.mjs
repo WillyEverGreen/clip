@@ -271,6 +271,9 @@ const altRoutes = Object.values(alternatives).map((a) => ({
           <a href="/beam" style="color:#38bdf8;text-decoration:none">Clip Beam</a>
           <a href="/snapdrop-alternative" style="color:#38bdf8;text-decoration:none">vs Snapdrop</a>
           <a href="/wetransfer-alternative" style="color:#38bdf8;text-decoration:none">vs WeTransfer</a>
+          <a href="/rentry-alternative" style="color:#38bdf8;text-decoration:none">vs Rentry</a>
+          <a href="/pastebin-alternative" style="color:#38bdf8;text-decoration:none">vs Pastebin</a>
+          <a href="/wormhole-alternative" style="color:#38bdf8;text-decoration:none">vs Wormhole</a>
           <a href="/about" style="color:#38bdf8;text-decoration:none">About Clip</a>
         </nav>
       </header>

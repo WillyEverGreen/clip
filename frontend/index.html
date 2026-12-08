@@ -60,13 +60,7 @@
       #boot i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.14); border-top-color: #fff; animation: boot-spin .8s linear infinite; }
       @keyframes boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { #boot i { animation-duration: 2.4s; } }
-      #root > header, #root > main { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
     </style>
-    <noscript>
-      <style>
-        #root > header, #root > main { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; padding: 0 1rem; }
-      </style>
-    </noscript>
 
     <!-- Performance & Preconnects -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -165,6 +159,16 @@
             <summary><strong>How long do shared files and texts remain online?</strong></summary>
             <p>Text entries can be set to expire in 1 hour, 6 hours, 1 day, 7 days, 30 days, or permanently. Uploaded files are deleted 2 hours after upload. Clip Beam peer-to-peer transfers are never stored: the file goes straight from one browser to the other.</p>
           </details>
+        </section>
+        <section style="margin-top:2rem">
+          <h2>Tool Comparisons &amp; Alternatives</h2>
+          <nav style="display:flex;gap:0.75rem;flex-wrap:wrap">
+            <a href="/snapdrop-alternative" style="color:#38bdf8;text-decoration:none">vs Snapdrop &amp; PairDrop</a>
+            <a href="/wetransfer-alternative" style="color:#38bdf8;text-decoration:none">vs WeTransfer</a>
+            <a href="/rentry-alternative" style="color:#38bdf8;text-decoration:none">vs Rentry</a>
+            <a href="/pastebin-alternative" style="color:#38bdf8;text-decoration:none">vs Pastebin</a>
+            <a href="/wormhole-alternative" style="color:#38bdf8;text-decoration:none">vs Wormhole</a>
+          </nav>
         </section>
       </main>
     </div>

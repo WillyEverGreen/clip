@@ -155,8 +155,8 @@
       "You want the brand reassurance a client already recognises. That is a real advantage, and no feature list replaces it."
     ],
     "crossLink": {
-      "label": "Clip vs Snapdrop & PairDrop",
-      "path": "/snapdrop-alternative"
+      "label": "Clip Beam vs Wormhole",
+      "path": "/wormhole-alternative"
     },
     "faq": [
       {
@@ -174,6 +174,258 @@
       {
         "q": "Can the recipient download after I close my laptop?",
         "a": "Only if you used a Clip link rather than Beam. A Clip link stays available until it expires; a Beam transfer ends when either browser disconnects."
+      }
+    ]
+  },
+  "rentry": {
+    "path": "/rentry-alternative",
+    "canonical": "https://clip.foo.ng/rentry-alternative",
+    "seoTitle": "Clip vs Rentry - Markdown & Encrypted Pastebin Compared",
+    "description": "Compare Clip and Rentry: markdown, client-side encryption, live collaboration, file attachments, and custom URLs. Free, no account.",
+    "keywords": "rentry alternative, rentry co alternative, markdown pastebin, encrypted pastebin, anonymous pastebin, share markdown online, rentry edit code",
+    "eyebrow": "Rentry alternative",
+    "h1": "Clip vs Rentry: Markdown Sharing & Encrypted Pastebin",
+    "intro": "Rentry is a beloved, minimalist markdown pastebin with custom URLs and edit codes. Clip preserves everything great about Rentry—zero accounts, custom edit codes, and fast markdown rendering—while adding client-side AES encryption, binary file uploads, and a real-time collaborative Live Pad.",
+    "columns": {
+      "clip": "Clip",
+      "other": "Rentry"
+    },
+    "rows": [
+      {
+        "feature": "Account needed",
+        "clip": "None",
+        "other": "None"
+      },
+      {
+        "feature": "Markdown & math support",
+        "clip": "Full GFM, syntax highlighting & KaTeX math formulas",
+        "other": "Markdown formatting"
+      },
+      {
+        "feature": "Client-side encryption",
+        "clip": "AES-256-GCM in browser before upload",
+        "other": "Plaintext on server"
+      },
+      {
+        "feature": "File attachments",
+        "clip": "Upload multi-file bundles & ZIPs with browser preview",
+        "other": "Text only (requires external image hosting)"
+      },
+      {
+        "feature": "Real-time collaboration",
+        "clip": "Live Pad with instant WebSocket sync & phone QR pair",
+        "other": "Static edits only"
+      },
+      {
+        "feature": "Custom URL & secret edit code",
+        "clip": "Custom slug anytime + secret edit code",
+        "other": "Custom URL + edit code"
+      },
+      {
+        "feature": "Large file transfer",
+        "clip": "Clip Beam (multi-GB WebRTC P2P)",
+        "other": "No"
+      },
+      {
+        "feature": "CLI terminal access",
+        "clip": "curl -sL clip.foo.ng/r/<slug>",
+        "other": "API / raw view"
+      },
+      {
+        "feature": "Cost",
+        "clip": "100% Free & Open Source",
+        "other": "Free"
+      }
+    ],
+    "whenOtherTitle": "When Rentry is the better choice",
+    "whenOther": [
+      "You want a barebones, text-only document that loads with minimal client-side JavaScript.",
+      "You only need simple markdown notes and do not require file attachments, encryption, or live co-authoring."
+    ],
+    "crossLink": {
+      "label": "Clip vs Pastebin",
+      "path": "/pastebin-alternative"
+    },
+    "faq": [
+      {
+        "q": "Can I edit my clips like on Rentry?",
+        "a": "Yes. Clip lets you set a secret edit code so you can update or delete your text and files later."
+      },
+      {
+        "q": "Is Clip's markdown compatible with Rentry?",
+        "a": "Yes. Clip supports GitHub Flavored Markdown (GFM), syntax highlighting, tables, task lists, and KaTeX math formulas."
+      },
+      {
+        "q": "Does Rentry encrypt text in the browser?",
+        "a": "No. Rentry stores plain text. Clip provides an optional password field that encrypts text and file contents with AES-256-GCM before upload."
+      }
+    ]
+  },
+  "pastebin": {
+    "path": "/pastebin-alternative",
+    "canonical": "https://clip.foo.ng/pastebin-alternative",
+    "seoTitle": "Clip vs Pastebin - Anonymous, Encrypted Code Sharing",
+    "description": "Compare Clip and Pastebin: zero accounts, client-side AES encryption, syntax highlighting, multi-file uploads and CLI curl. Free.",
+    "keywords": "pastebin alternative, free pastebin, encrypted pastebin, anonymous code sharing, pastebin no account, hastebin alternative, ghostbin alternative",
+    "eyebrow": "Pastebin alternative",
+    "h1": "Clip vs Pastebin: Zero-Account Encrypted Code Sharing",
+    "intro": "Pastebin has been the web's standard snippet repository for two decades, but modern workflows demand privacy, encryption, and zero registration. Clip gives developers instant code sharing with client-side AES-256 encryption, syntax highlighting, and CLI curl access without ads, accounts, or CAPTCHAs.",
+    "columns": {
+      "clip": "Clip",
+      "other": "Pastebin.com"
+    },
+    "rows": [
+      {
+        "feature": "Account needed",
+        "clip": "Zero accounts, no registration",
+        "other": "Account required for unlisted & private pastes"
+      },
+      {
+        "feature": "Client-side encryption",
+        "clip": "AES-256-GCM in browser (server holds ciphertext)",
+        "other": "Plaintext on server"
+      },
+      {
+        "feature": "Ads and trackers",
+        "clip": "Zero ads, zero third-party trackers",
+        "other": "Heavy advertising on free tier"
+      },
+      {
+        "feature": "File attachments",
+        "clip": "Multi-file uploads, screenshots & ZIP archives",
+        "other": "Text only (512 KB paste limit)"
+      },
+      {
+        "feature": "P2P large file transfer",
+        "clip": "Clip Beam (direct WebRTC streaming)",
+        "other": "No"
+      },
+      {
+        "feature": "Real-time sync",
+        "clip": "Live Pad with instant multi-device editing",
+        "other": "No"
+      },
+      {
+        "feature": "Custom URLs",
+        "clip": "Custom slugs anytime for free",
+        "other": "Requires paid PRO subscription"
+      },
+      {
+        "feature": "Expiration options",
+        "clip": "1h, 6h, 1d, 7d, 30d, or permanent",
+        "other": "10m to 1 month (some require PRO)"
+      },
+      {
+        "feature": "CLI terminal access",
+        "clip": "curl -sL clip.foo.ng/r/<slug>",
+        "other": "Requires API key and login"
+      },
+      {
+        "feature": "Cost",
+        "clip": "100% Free & Open Source",
+        "other": "Freemium with paid PRO tiers"
+      }
+    ],
+    "whenOtherTitle": "When Pastebin.com is the better choice",
+    "whenOther": [
+      "You need a publicly indexed archive that anyone can discover through Pastebin's public search engine.",
+      "You are working with legacy automation tools that specifically integrate with the Pastebin API."
+    ],
+    "crossLink": {
+      "label": "Clip vs Rentry",
+      "path": "/rentry-alternative"
+    },
+    "faq": [
+      {
+        "q": "Can I paste code directly from terminal?",
+        "a": "Yes. Use curl -sL https://clip.foo.ng/r/<slug> to fetch raw code, or POST snippets directly from your terminal."
+      },
+      {
+        "q": "Does Clip require an account for private pastes?",
+        "a": "No. Clip requires zero accounts. Password encryption runs entirely in your browser using AES-256-GCM."
+      },
+      {
+        "q": "What programming languages are supported?",
+        "a": "Clip supports syntax highlighting for JavaScript, TypeScript, Python, Rust, Go, C/C++, HTML, CSS, JSON, SQL, Shell, Markdown, and 50+ languages via Prism."
+      }
+    ]
+  },
+  "wormhole": {
+    "path": "/wormhole-alternative",
+    "canonical": "https://clip.foo.ng/wormhole-alternative",
+    "seoTitle": "Clip Beam vs Wormhole - P2P & Encrypted File Sharing Compared",
+    "description": "Compare Clip Beam and Wormhole: browser-to-browser WebRTC streaming, large files, end-to-end encryption, and resume. Free, no account.",
+    "keywords": "wormhole alternative, wormhole app alternative, end to end encrypted file transfer, p2p file transfer, send large files browser to browser, webrtc file sharing",
+    "eyebrow": "Wormhole alternative",
+    "h1": "Clip Beam vs Wormhole: Encrypted & Direct File Transfer",
+    "intro": "Wormhole popularized end-to-end encrypted file sharing with auto-expiring links. Clip Beam takes privacy a step further: large files stream directly from browser to browser over WebRTC without touching an intermediary server, supporting multi-gigabyte transfers and dropped connection resume.",
+    "columns": {
+      "clip": "Clip Beam",
+      "other": "Wormhole"
+    },
+    "rows": [
+      {
+        "feature": "Transfer architecture",
+        "clip": "Direct WebRTC browser-to-browser (or edge storage)",
+        "other": "Cloud server upload with P2P handoff"
+      },
+      {
+        "feature": "Server storage",
+        "clip": "Zero bytes stored with Beam; no cloud copies",
+        "other": "Stored in cloud servers for link downloads"
+      },
+      {
+        "feature": "File size limit",
+        "clip": "No fixed limit in Chrome/Edge (streams to disk); ~2 GB Safari",
+        "other": "10 GB maximum per transfer"
+      },
+      {
+        "feature": "Dropped connection resume",
+        "clip": "Continues from last byte with SHA-256 integrity verification",
+        "other": "Limited resume capabilities"
+      },
+      {
+        "feature": "Multiple receivers",
+        "clip": "Send to up to 8 peers simultaneously",
+        "other": "1 receiver at a time"
+      },
+      {
+        "feature": "Device discovery",
+        "clip": "Nearby Radar (local Wi-Fi), 6-digit PIN, QR code, or link",
+        "other": "Link only"
+      },
+      {
+        "feature": "Integrated text & live pad",
+        "clip": "Yes (Live Pad + Markdown pastebin built-in)",
+        "other": "Files only"
+      },
+      {
+        "feature": "Cost",
+        "clip": "100% Free & Open Source",
+        "other": "Free"
+      }
+    ],
+    "whenOtherTitle": "When Wormhole is the better choice",
+    "whenOther": [
+      "You need the recipient to download the file hours later when your computer will be turned off. (You can also use standard Clip file uploads for this).",
+      "You want a simple single-link workflow without PIN or radar discovery."
+    ],
+    "crossLink": {
+      "label": "Clip Beam vs Snapdrop & PairDrop",
+      "path": "/snapdrop-alternative"
+    },
+    "faq": [
+      {
+        "q": "Does Clip Beam upload my files to any server?",
+        "a": "No. Clip Beam streams data directly between sender and receiver browsers via an encrypted WebRTC peer connection."
+      },
+      {
+        "q": "How large of a file can Clip Beam send?",
+        "a": "Chrome and Edge stream directly to disk, allowing multi-gigabyte files (tested up to 50 GB+). Firefox and Safari hold transfers in memory, handling up to about 2 GB."
+      },
+      {
+        "q": "Does Clip Beam work across different networks?",
+        "a": "Yes. Clip Beam uses WebRTC with STUN/TURN traversal, so it works whether devices are on the same Wi-Fi or across different continents."
       }
     ]
   }

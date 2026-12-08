@@ -18,7 +18,11 @@ import { getAdminAuthStatus } from './admin'
  */
 export function sanitizePath(rawPath: string): string {
   const p = (rawPath || '').split('?')[0].trim()
-  if (['', '/', '/about', '/beam', '/live'].includes(p)) return p || '/'
+  if ([
+    '', '/', '/about', '/beam', '/live',
+    '/snapdrop-alternative', '/wetransfer-alternative',
+    '/rentry-alternative', '/pastebin-alternative', '/wormhole-alternative'
+  ].includes(p)) return p || '/'
   if (p.startsWith('/live/')) return '/live/:slug'
   if (p.startsWith('/b/')) return '/b/:slug'
   if (p.startsWith('/admin')) return '/admin'

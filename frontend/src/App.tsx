@@ -97,6 +97,9 @@ export default function App() {
           <Route path="/beam"        element={<BeamPage />} />
           <Route path="/snapdrop-alternative"   element={<AlternativePage kind="snapdrop" />} />
           <Route path="/wetransfer-alternative" element={<AlternativePage kind="wetransfer" />} />
+          <Route path="/rentry-alternative"     element={<AlternativePage kind="rentry" />} />
+          <Route path="/pastebin-alternative"   element={<AlternativePage kind="pastebin" />} />
+          <Route path="/wormhole-alternative"   element={<AlternativePage kind="wormhole" />} />
           <Route path="/b/:slug"     element={<BigFilePage />} />
           <Route path="/admin"      element={<AdminPage />} />
           <Route path="/:slug"       element={<ViewPage />} />

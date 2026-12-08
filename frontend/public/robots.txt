@@ -4,6 +4,11 @@ Allow: /
 Allow: /about
 Allow: /live
 Allow: /beam
+Allow: /snapdrop-alternative
+Allow: /wetransfer-alternative
+Allow: /rentry-alternative
+Allow: /pastebin-alternative
+Allow: /wormhole-alternative
 Allow: /llms.txt
 Disallow: /api/
 Disallow: /admin

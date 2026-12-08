@@ -8,7 +8,7 @@ import '../styles/landing.css'
 import '../styles/landing-sections.css'
 import '../styles/alternative.css'
 
-export type AlternativeKind = 'snapdrop' | 'wetransfer'
+export type AlternativeKind = 'snapdrop' | 'wetransfer' | 'rentry' | 'pastebin' | 'wormhole'
 
 function Faq({ items }: { items: { q: string; a: string }[] }) {
   const [open, setOpen] = useState<number | null>(0)

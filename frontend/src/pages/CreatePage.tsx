@@ -303,10 +303,10 @@ export default function CreatePage() {
         {/* ── Header & Main SEO Heading ─────────────────────────────────────── */}
         <header style={{ textAlign: 'center', marginBottom: '1rem', flexShrink: 0 }}>
           <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 0.25rem 0', color: '#ffffff', letterSpacing: '-0.02em' }}>
-            Instant File &amp; Text Sharing
+            Clip - Free File Sharing &amp; Text Sharing
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
-            Share markdown, code, notes, and files with custom links. No account required.
+            Free, zero-account file and text sharing with client-side encryption, custom URLs, and real-time live sync.
           </p>
         </header>
 
@@ -778,6 +778,63 @@ export default function CreatePage() {
             <Info size={13} /> About Clip
           </Link>
         </aside>
+
+        {/* ── Search Engine & User FAQ Section (Indexable & Crawlable) ──────────────────── */}
+        <section
+          aria-label="Frequently Asked Questions and Tool Comparisons"
+          style={{
+            maxWidth: '680px',
+            margin: '0.75rem auto',
+            padding: '0.85rem 1rem',
+            background: 'rgba(255, 255, 255, 0.02)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            fontSize: '0.8rem',
+            color: 'var(--text-muted)',
+            lineHeight: 1.5,
+            width: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <details style={{ cursor: 'pointer' }}>
+            <summary style={{ fontWeight: 600, color: '#e4e4e7', outline: 'none', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              Frequently Asked Questions &amp; Alternative Comparisons
+            </summary>
+            <div style={{ marginTop: '0.85rem', display: 'grid', gap: '0.75rem', textAlign: 'left' }}>
+              <div>
+                <strong style={{ color: '#ffffff', display: 'block' }}>Can I share large files (multiple gigabytes, videos, ISOs) on Clip?</strong>
+                <p style={{ margin: '0.2rem 0 0' }}>Yes. One Clip link holds many files, deleted 2 hours after upload. For very large files, <Link to="/beam" style={{ color: '#38bdf8' }}>Clip Beam</Link> sends files directly from your browser to the recipient over an encrypted peer-to-peer WebRTC connection with no size cap in Chromium browsers.</p>
+              </div>
+              <div>
+                <strong style={{ color: '#ffffff', display: 'block' }}>How does Clip compare to WeTransfer, Mega, and Google Drive?</strong>
+                <p style={{ margin: '0.2rem 0 0' }}>Unlike Google Drive, Mega, or WeTransfer, Clip requires zero accounts, zero emails, and zero software installation. Clip Beam transfers large files directly between browsers without storing them in cloud servers.</p>
+              </div>
+              <div>
+                <strong style={{ color: '#ffffff', display: 'block' }}>Is Clip safe, anonymous, and encrypted?</strong>
+                <p style={{ margin: '0.2rem 0 0' }}>Yes. If you choose password protection, text and files are encrypted in your browser using AES-GCM 256-bit encryption before upload. The server only holds encrypted ciphertext.</p>
+              </div>
+              <div>
+                <strong style={{ color: '#ffffff', display: 'block' }}>What is the Live Pad real-time sync feature?</strong>
+                <p style={{ margin: '0.2rem 0 0' }}><Link to="/live" style={{ color: '#38bdf8' }}>Live Pad</Link> allows multiple devices to type and drop files into the same room URL in real time with Phone Pair QR code syncing.</p>
+              </div>
+              <div>
+                <strong style={{ color: '#ffffff', display: 'block' }}>Tool Comparisons &amp; Alternatives</strong>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                  <Link to="/snapdrop-alternative" style={{ color: '#38bdf8', textDecoration: 'none' }}>vs Snapdrop &amp; PairDrop</Link>
+                  <span>•</span>
+                  <Link to="/wetransfer-alternative" style={{ color: '#38bdf8', textDecoration: 'none' }}>vs WeTransfer</Link>
+                  <span>•</span>
+                  <Link to="/rentry-alternative" style={{ color: '#38bdf8', textDecoration: 'none' }}>vs Rentry</Link>
+                  <span>•</span>
+                  <Link to="/pastebin-alternative" style={{ color: '#38bdf8', textDecoration: 'none' }}>vs Pastebin</Link>
+                  <span>•</span>
+                  <Link to="/wormhole-alternative" style={{ color: '#38bdf8', textDecoration: 'none' }}>vs Wormhole</Link>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+
         <footer style={{ textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-dim)', paddingBottom: '0.5rem', flexShrink: 0 }}>
           Quotes powered by{' '}
           <a href="https://github.com/Chronos778/quotes_api" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)' }}>

@@ -6,6 +6,11 @@ const pages = [
   { file: 'frontend/dist/about.html', expectedCanonical: 'https://clip.foo.ng/about' },
   { file: 'frontend/dist/live.html', expectedCanonical: 'https://clip.foo.ng/live' },
   { file: 'frontend/dist/beam.html', expectedCanonical: 'https://clip.foo.ng/beam' },
+  { file: 'frontend/dist/snapdrop-alternative.html', expectedCanonical: 'https://clip.foo.ng/snapdrop-alternative' },
+  { file: 'frontend/dist/wetransfer-alternative.html', expectedCanonical: 'https://clip.foo.ng/wetransfer-alternative' },
+  { file: 'frontend/dist/rentry-alternative.html', expectedCanonical: 'https://clip.foo.ng/rentry-alternative' },
+  { file: 'frontend/dist/pastebin-alternative.html', expectedCanonical: 'https://clip.foo.ng/pastebin-alternative' },
+  { file: 'frontend/dist/wormhole-alternative.html', expectedCanonical: 'https://clip.foo.ng/wormhole-alternative' },
 ]
 
 let allPassed = true
