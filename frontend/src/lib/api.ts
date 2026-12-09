@@ -1,6 +1,6 @@
 const LIVE_WORKER_URL = 'https://clip-worker.saibalkawade10.workers.dev'
 const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-export const BASE = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL) || (isLocal ? '' : LIVE_WORKER_URL)
+export const BASE = (typeof import.meta !== 'undefined' && (import.meta as ImportMeta & { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) || (isLocal ? '' : LIVE_WORKER_URL)
 
 // Public-facing origin used for CLI commands shown to users.
 // Uses the browser's current domain (clip.foo.ng in prod, localhost in dev)

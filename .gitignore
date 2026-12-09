@@ -54,6 +54,7 @@ ADMIN_GUIDE.md
 
 # Private 9ai Gateway (Local / Private - Do not push to GitHub)
 worker/src/handlers/nineAi.ts
+worker/src/9ai/handler.ts
 functions/9ai/
 
 # Local SEO & MCP Tools

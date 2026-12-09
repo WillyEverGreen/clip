@@ -165,6 +165,8 @@ await test('sanitizePath correctly sanitizes public and private slugs', () => {
   assert.equal(sanitizePath('/rentry-alternative'), '/rentry-alternative')
   assert.equal(sanitizePath('/pastebin-alternative'), '/pastebin-alternative')
   assert.equal(sanitizePath('/wormhole-alternative'), '/wormhole-alternative')
+  assert.equal(sanitizePath('/guides/send-10gb-file-free'), '/guides/send-10gb-file-free')
+  assert.equal(sanitizePath('/es'), '/es')
   assert.equal(sanitizePath('/live/room-123'), '/live/:slug')
   assert.equal(sanitizePath('/b/pin-456'), '/b/:slug')
   assert.equal(sanitizePath('/admin'), '/admin')

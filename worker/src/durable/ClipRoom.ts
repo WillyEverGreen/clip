@@ -34,6 +34,7 @@ interface PresenceInfo {
 // Display names come from clients: strip control chars, collapse whitespace, cap the length.
 function cleanName(value: unknown): string | null {
   if (typeof value !== 'string') return null
+  // eslint-disable-next-line no-control-regex
   const name = value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_CHARS)
   return name || null
 }
@@ -136,7 +137,7 @@ export class ClipRoom extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
-    const match = url.pathname.match(/(?:\/room\/|\/api\/live\/)([^\/]+)/)
+    const match = url.pathname.match(/(?:\/room\/|\/api\/live\/)([^/]+)/)
     if (match && match[1]) {
       this.slug = match[1]
     }
@@ -147,7 +148,7 @@ export class ClipRoom extends DurableObject<Env> {
         try {
           ws.send(JSON.stringify({ type: 'room_closed', message: 'Room has been terminated by administrator.' }))
           ws.close(1000, 'Room terminated')
-        } catch {}
+        } catch { /* ignore */ }
       }
       this.sockets.clear()
       this.authenticatedSockets.clear()
@@ -158,7 +159,7 @@ export class ClipRoom extends DurableObject<Env> {
       this.roomSecurity = { isProtected: false }
       try {
         await this.ctx.storage.deleteAll()
-      } catch {}
+      } catch { /* ignore */ }
       return new Response(JSON.stringify({ ok: true }), {
         headers: { 'Content-Type': 'application/json' },
       })
@@ -243,7 +244,7 @@ export class ClipRoom extends DurableObject<Env> {
                   type: 'auth_error',
                   message: 'Connection closed due to excessive failed attempts.',
                 }))
-                try { server.close(4001, 'Too many failed attempts') } catch {}
+                try { server.close(4001, 'Too many failed attempts') } catch { /* ignore */ }
                 return
               }
               server.send(JSON.stringify({
@@ -269,7 +270,7 @@ export class ClipRoom extends DurableObject<Env> {
                   senderId: clientId,
                   payload: data.payload,
                 }))
-              } catch {}
+              } catch { /* ignore */ }
             }
             return
           }
@@ -382,7 +383,7 @@ export class ClipRoom extends DurableObject<Env> {
         if (this.roomSecurity.isProtected && body.hash && body.hash === this.roomSecurity.authHash) {
           isAuthed = true
         }
-      } catch {}
+      } catch { /* ignore */ }
 
       if (!isAuthed) {
         return new Response(JSON.stringify({
@@ -435,7 +436,7 @@ export class ClipRoom extends DurableObject<Env> {
                   authorized = true
                 }
               }
-            } catch {}
+            } catch { /* ignore */ }
           }
           // If the room has 0 text, 0 files, and 0 active sockets, allow reset
           if (!authorized && !this.currentText && this.currentFiles.length === 0 && this.sockets.size === 0) {
@@ -529,7 +530,7 @@ export class ClipRoom extends DurableObject<Env> {
             file: body.file,
           })
         }
-      } catch {}
+      } catch { /* ignore */ }
       return new Response('ok', { status: 200 })
     }
 
@@ -560,7 +561,7 @@ export class ClipRoom extends DurableObject<Env> {
             fileIds: body.fileIds,
           })
         }
-      } catch {}
+      } catch { /* ignore */ }
       return new Response('ok', { status: 200 })
     }
 
@@ -571,7 +572,7 @@ export class ClipRoom extends DurableObject<Env> {
       try {
         const body = await request.json() as { updatedAt?: number }
         updatedAt = body?.updatedAt
-      } catch {}
+      } catch { /* ignore */ }
       await this.broadcastSSE(slug, updatedAt)
       return new Response('ok', { status: 200 })
     }
@@ -766,7 +767,7 @@ export class ClipRoom extends DurableObject<Env> {
   }
 
   // ── Broadcast to Live Pad WebSockets ──────────────────────────────────────
-  private broadcastWebsocket(msgObj: any, excludeWs?: WebSocket, only?: (ws: WebSocket) => boolean) {
+  private broadcastWebsocket(msgObj: { type: string; [key: string]: unknown }, excludeWs?: WebSocket, only?: (ws: WebSocket) => boolean) {
     const msg = JSON.stringify(msgObj)
     const dead: WebSocket[] = []
     for (const ws of this.sockets) {
@@ -865,7 +866,7 @@ export class ClipRoom extends DurableObject<Env> {
           metadata: meta,
         })
       }
-    } catch {}
+    } catch { /* ignore */ }
   }
 
   async alarm(): Promise<void> {
@@ -875,7 +876,7 @@ export class ClipRoom extends DurableObject<Env> {
         await this.env.PASTE_KV.delete(`live:reserved:${this.slug}`)
       }
       await this.ctx.storage.deleteAll()
-    } catch {}
+    } catch { /* ignore */ }
     this.currentText = ''
     this.currentFiles = []
     this.roomSecurity = { isProtected: false }

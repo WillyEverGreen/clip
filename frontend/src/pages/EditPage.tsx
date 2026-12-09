@@ -37,7 +37,7 @@ export default function EditPage() {
   // Step 2 — edit
   const [mode,              setMode]              = useState<Mode>('text')
   const [content,           setContent]           = useState('')
-  const [keptExistingFiles, setKeptExistingFiles] = useState<any[]>([])
+  const [keptExistingFiles, setKeptExistingFiles] = useState<{ id: string; fileName?: string; fileSize?: number; fileMime?: string }[]>([])
   const [selectedFileIds,   setSelectedFileIds]   = useState<string[]>([])
   const [newFiles,          setNewFiles]          = useState<File[]>([])
   const [toast,             setToast]             = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null)

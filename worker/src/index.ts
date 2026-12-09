@@ -1,5 +1,6 @@
-import { Hono } from 'hono'
-import type { Env } from './lib/types'
+import { Hono, type Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import type { Env, FileItem } from './lib/types'
 import { securityHeaders } from './lib/headers'
 import { strictCors } from './lib/cors'
 import { handleCreate } from './handlers/create'
@@ -16,10 +17,11 @@ import { handleReadZip } from './handlers/zip'
 import { getMimeType, validateMime } from './lib/mime'
 import { zipSync, strToU8 } from 'fflate'
 import { isEncryptedFileBuffer, decryptFileArrayBuffer, isEncrypted, decryptContent } from './lib/crypto'
-import { BEAM_PIN_RE, generateBeamPin } from './lib/beam'
+import { BEAM_PIN_RE, extractTurnRelays, generateBeamPin, meteredHost } from './lib/beam'
+import { lobbyGroupForIp } from './lib/beamLobby'
 import { checkRateLimit, getClientIp } from './lib/rateLimit'
 import { handleBigStart, handleBigSign, handleBigComplete, handleBigInfo, handleBigDownload, handleBigDelete, sweepBigFiles } from './handlers/big'
-import { handleNineAiIndex, handleNineAiInstall, handleNineAiAsk, handleNineAiHealth } from './handlers/nineAi'
+import { handleNineAiIndex, handleNineAiInstall, handleNineAiAsk, handleNineAiHealth } from './9ai/index'
 
 // Re-export Durable Object so wrangler can register it
 export { ClipRoom } from './durable/ClipRoom'
@@ -144,13 +146,22 @@ app.post('/api/admin/analytics/excluded-ips', handleAdminExcludedIps)
 app.get('/api/admin/analytics/detected-ip',  handleAdminDetectedIp)
 
 // ── Live Pad Authentication Helper ───────────────────────────────────────────
-async function verifyLiveRoomAuth(c: any, slug: string): Promise<{ authorized: boolean; state?: any }> {
+interface LiveRoomStatePayload {
+  isProtected?: boolean
+  salt?: string
+  text?: string
+  totalFileSize?: number
+  fileCount?: number
+  files?: Array<{ id: string; fileName?: string }>
+}
+
+async function verifyLiveRoomAuth(c: Context<{ Bindings: Env }>, slug: string): Promise<{ authorized: boolean; state?: LiveRoomStatePayload }> {
   if (!c.env.CLIP_DO) return { authorized: true }
   const id = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
   const res = await obj.fetch(`https://clip-do/room/${slug}/live-state`)
   if (!res.ok) return { authorized: true }
-  const data = await res.json() as { isProtected?: boolean; salt?: string; totalFileSize?: number; fileCount?: number }
+  const data = await res.json() as LiveRoomStatePayload
   if (!data?.isProtected) return { authorized: true, state: data }
 
   const authHeader = c.req.header('x-auth-hash')
@@ -162,7 +173,7 @@ async function verifyLiveRoomAuth(c: any, slug: string): Promise<{ authorized: b
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hash: authHeader }),
     })
-    const authedData = authRes.ok ? await authRes.json().catch(() => data) : data
+    const authedData = authRes.ok ? (await authRes.json().catch(() => data) as LiveRoomStatePayload) : data
     return { authorized: authRes.ok, state: authedData }
   }
 
@@ -177,7 +188,7 @@ async function verifyLiveRoomAuth(c: any, slug: string): Promise<{ authorized: b
       body: JSON.stringify({ hash }),
     })
     if (authRes.ok) {
-      const authedData = await authRes.json().catch(() => data)
+      const authedData = await authRes.json().catch(() => data) as LiveRoomStatePayload
       return { authorized: true, state: authedData }
     }
 
@@ -189,7 +200,7 @@ async function verifyLiveRoomAuth(c: any, slug: string): Promise<{ authorized: b
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hash: legHash }),
     })
-    const authedData = legRes.ok ? await legRes.json().catch(() => data) : data
+    const authedData = legRes.ok ? (await legRes.json().catch(() => data) as LiveRoomStatePayload) : data
     return { authorized: legRes.ok, state: authedData }
   }
 
@@ -263,7 +274,7 @@ app.get('/api/live/:slug', async (c) => {
   const id  = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
   const res = await obj.fetch(`https://clip-do/room/${slug}/live-state`)
-  let data = await res.json() as { text: string; files: any[]; peers: number; isProtected?: boolean; salt?: string }
+  let data = await res.json() as { text: string; files: FileItem[]; peers: number; isProtected?: boolean; salt?: string }
 
   // Auto-seed from PASTE_KV if room is brand new & unseeded
   if (!data.isProtected && (!data.text || data.text === '') && (!data.files || data.files.length === 0)) {
@@ -303,7 +314,7 @@ app.post('/api/live/:slug/auth', async (c) => {
     body: JSON.stringify(body),
   })
   const data = await res.json()
-  return c.json(data, res.status as any, {
+  return c.json(data, res.status as ContentfulStatusCode, {
     'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   })
 })
@@ -330,7 +341,7 @@ app.post('/api/live/:slug/security', async (c) => {
           body.currentHash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('')
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
   }
 
   if (body && !body.authHash && body.newHash) {
@@ -343,7 +354,7 @@ app.post('/api/live/:slug/security', async (c) => {
     body: JSON.stringify(body),
   })
   const data = await res.json()
-  return c.json(data, res.status as any)
+  return c.json(data, res.status as ContentfulStatusCode)
 })
 
 // Explicit seed endpoint from frontend
@@ -360,7 +371,7 @@ app.post('/api/live/:slug/seed', async (c) => {
     body: JSON.stringify(body),
   })
   const data = await res.json()
-  return c.json(data, res.status as any)
+  return c.json(data, res.status as ContentfulStatusCode)
 })
 
 // Upload a live file/image
@@ -403,7 +414,7 @@ app.post('/api/live/:slug/upload', async (c) => {
     const slice = await rawFile.slice(0, 4).arrayBuffer()
     const bytes = new Uint8Array(slice)
     isEncrypted = bytes[0] === 0x45 && bytes[1] === 0x4E && bytes[2] === 0x43 && bytes[3] === 0x31
-  } catch {}
+  } catch { /* ignore */ }
 
   if (!isEncrypted && !(await validateMime(rawFile))) {
     return c.json({ error: 'mime_mismatch', message: 'File contents do not match declared MIME type.' }, 400)
@@ -644,36 +655,51 @@ app.get('/api/beam/ws', async (c) => {
   return c.json({ error: 'pin_exhausted' }, 503)
 })
 
-// Clip Beam connection helpers. Always STUN; when a Cloudflare TURN key is configured it also hands out
-// short-lived relay credentials, which lets two devices behind strict NATs still connect. Without a key
-// (or if Cloudflare cannot be reached) it quietly returns just the STUN servers.
+// Clip Beam connection helpers. Always STUN; hands out short-lived relay credentials when either
+// Cloudflare Realtime TURN (`TURN_KEY_ID` + `TURN_API_TOKEN`) or Metered.ca (`METERED_APP` +
+// `METERED_API_KEY`) is configured. Without keys (or on upstream failure) it quietly returns STUN only.
 const STUN_SERVERS = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }]
 app.get('/api/beam/ice', async (c) => {
   c.header('Cache-Control', 'no-store')
   const limit = await checkRateLimit(c.env.PASTE_KV, 'beam:ice', getClientIp(c.req.raw))
   if (limit.limited) return c.json({ iceServers: STUN_SERVERS, turn: false }, 200)
+
   const keyId = c.env.TURN_KEY_ID
   const token = c.env.TURN_API_TOKEN
-  if (!keyId || !token) return c.json({ iceServers: STUN_SERVERS, turn: false })
-  try {
-    const res = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ttl: 4 * 3600 }),
-      signal: AbortSignal.timeout(3000),
-    })
-    if (!res.ok) throw new Error(`turn ${res.status}`)
-    const json = await res.json() as { iceServers?: unknown }
-    const list = Array.isArray(json.iceServers) ? json.iceServers : json.iceServers ? [json.iceServers] : []
-    // Keep only well-formed entries so a bad response can never break connections
-    const turn = list.filter((s): s is { urls: string | string[]; username?: string; credential?: string } =>
-      !!s && typeof s === 'object' && 'urls' in s)
-    if (turn.length === 0) throw new Error('no ice servers')
-    return c.json({ iceServers: [...STUN_SERVERS, ...turn.filter((s) => s.username)], turn: true })
-  } catch (err) {
-    console.error('beam ice error:', err)
-    return c.json({ iceServers: STUN_SERVERS, turn: false })
+  if (keyId && token) {
+    try {
+      const res = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl: 4 * 3600 }),
+        signal: AbortSignal.timeout(3000),
+      })
+      if (!res.ok) throw new Error(`turn ${res.status}`)
+      const relays = extractTurnRelays(await res.json())
+      if (relays.length === 0) throw new Error('no turn credentials')
+      return c.json({ iceServers: [...STUN_SERVERS, ...relays], turn: true })
+    } catch (err) {
+      console.error('beam cf turn error:', err)
+    }
   }
+
+  const mHost = meteredHost(c.env.METERED_APP)
+  const mKey = c.env.METERED_API_KEY
+  if (mHost && mKey) {
+    try {
+      const res = await fetch(`https://${mHost}/api/v1/turn/credentials?apiKey=${encodeURIComponent(mKey)}`, {
+        signal: AbortSignal.timeout(3000),
+      })
+      if (!res.ok) throw new Error(`metered ${res.status}`)
+      const relays = extractTurnRelays(await res.json())
+      if (relays.length === 0) throw new Error('no metered turn credentials')
+      return c.json({ iceServers: [...STUN_SERVERS, ...relays], turn: true })
+    } catch (err) {
+      console.error('beam metered turn error:', err)
+    }
+  }
+
+  return c.json({ iceServers: STUN_SERVERS, turn: false })
 })
 
 // Clip Beam "nearby": receivers who opt in are listed to senders on the same public IP.
@@ -688,7 +714,7 @@ app.get('/api/beam/lobby/ws', async (c) => {
   const ip = getClientIp(c.req.raw)
   const limit = await checkRateLimit(c.env.PASTE_KV, 'beam:lobby', ip)
   if (limit.limited) return c.json({ error: 'rate_limited', retryAfter: limit.retryAfter }, 429)
-  const group = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip
+  const group = lobbyGroupForIp(ip)
   const name = (c.req.query('name') ?? '').slice(0, 100)
   return c.env.BEAM_LOBBY_DO.get(c.env.BEAM_LOBBY_DO.idFromName(`lobby:${group}`)).fetch(
     new Request(`https://beam-lobby/ws?role=${role}&name=${encodeURIComponent(name)}`, { headers: c.req.raw.headers }),

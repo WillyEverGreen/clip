@@ -257,10 +257,11 @@ export default function ViewPage() {
       await fetchEntry(true)
       setPastedFiles(null)
       setToast({ message: `Attached ${list.length} file(s) to this clip!`, type: 'success' })
-    } catch (err: any) {
-      const msg = err?.error === 'wrong_edit_code'
+    } catch (err: unknown) {
+      const apiErr = err as { error?: string }
+      const msg = apiErr?.error === 'wrong_edit_code'
         ? 'Incorrect edit code.'
-        : (err?.error || 'Failed to attach file.')
+        : (apiErr?.error || 'Failed to attach file.')
       setAttachError(msg)
     } finally {
       setAttachingFiles(false)
@@ -402,8 +403,8 @@ export default function ViewPage() {
               await setLiveSecurity(slug, true, authHash, salt, currentHash)
               changed = true
               break
-            } catch (err: any) {
-              if (err?.error !== 'unauthorized') throw err
+            } catch (err: unknown) {
+              if ((err as { error?: string })?.error !== 'unauthorized') throw err
             }
           }
           if (!changed) {
@@ -427,8 +428,8 @@ export default function ViewPage() {
             await setLiveSecurity(slug, false, undefined, undefined, currentHash)
             removed = true
             break
-          } catch (err: any) {
-            if (err?.error !== 'unauthorized') throw err
+          } catch (err: unknown) {
+            if ((err as { error?: string })?.error !== 'unauthorized') throw err
           }
         }
         if (!removed) {
@@ -467,12 +468,13 @@ export default function ViewPage() {
       }
 
       navigate(`/live/${slug}`)
-    } catch (err: any) {
-      if (err?.error === 'unauthorized' || err?.needsCurrent) {
+    } catch (err: unknown) {
+      const e = err as { error?: string; needsCurrent?: boolean; message?: string }
+      if (e?.error === 'unauthorized' || e?.needsCurrent) {
         setHostLiveNeedsCurrent(true)
-        setHostLiveError(err?.message && !err?.error ? err.message : 'This LivePad already has a password. Enter its current password to continue.')
+        setHostLiveError(e?.message && !e?.error ? e.message : 'This LivePad already has a password. Enter its current password to continue.')
       } else {
-        setHostLiveError(err?.message || 'Failed to start LivePad. Please try again.')
+        setHostLiveError(e?.message || 'Failed to start LivePad. Please try again.')
       }
     } finally {
       setHostLiveLoading(false)

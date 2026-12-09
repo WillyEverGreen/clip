@@ -493,6 +493,12 @@ await test('garbage requests get clean errors, not crashes', async () => {
   assert.equal((await fetch(`${API}/api/health`)).status, 200, 'worker still healthy afterwards')
 })
 
+await test('9ai endpoints stay stealthy (404) without authorization', async () => {
+  assert.equal((await fetch(`${API}/9ai`)).status, 404)
+  assert.equal((await fetch(`${API}/api/9ai/health`)).status, 404)
+  assert.equal((await fetch(`${API}/9ai/ask`, { method: 'POST', body: 'hi' })).status, 404)
+})
+
 console.log('\n\x1b[1mAdmin and live-pad passwords\x1b[0m')
 await test('admin list is locked without the key and open with it', async () => {
   const key = process.env.ADMIN_KEY

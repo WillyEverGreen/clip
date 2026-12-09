@@ -60,7 +60,7 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
   })
   const [remoteUpdateTrigger, setRemoteUpdateTrigger] = useState(0)
   const p2pBlobsRef = useRef<Map<string, Blob>>(new Map())
-  const handleIncomingSignalRef = useRef<((senderId: string, payload: any) => Promise<void>) | null>(null)
+  const handleIncomingSignalRef = useRef<((senderId: string, payload: unknown) => Promise<void>) | null>(null)
 
   // Helper to derive WebSocket URL from the base API URL
   const getWsUrl = useCallback((s: string) => {
@@ -407,7 +407,7 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
   }, [slug, getWsUrl, flushStep, sendJson, shiftCursors, cursorStore, announcePresence])
 
   // WebRTC P2P DataChannel setup
-  const sendWsSignal = useCallback((targetId: string, payload: any) => {
+  const sendWsSignal = useCallback((targetId: string, payload: unknown) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({
         type: 'rtc_signal',

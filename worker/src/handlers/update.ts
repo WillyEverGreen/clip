@@ -178,7 +178,7 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
     const fileList: File[] = []
 
     for (const item of [...rawFiles, ...rawSingle]) {
-      if (item && typeof item === 'object' && typeof (item as any).arrayBuffer === 'function' && (item as any).size > 0) {
+      if (item && typeof item === 'object' && typeof (item as File).arrayBuffer === 'function' && (item as File).size > 0) {
         const f = item as File
         if (!fileList.some((ex) => ex.name === f.name && ex.size === f.size)) {
           fileList.push(f)
@@ -254,9 +254,9 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
     c.executionCtx?.waitUntil(notifyRoom(c.env, slug, updated.updatedAt))
     await log('entry.updated', { slug }, c.env)
     return c.json({ slug })
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('handleUpdate error:', err)
-    return c.json({ error: 'internal_error', details: String(err?.message || err) }, 500)
+    return c.json({ error: 'internal_error', details: String(err instanceof Error ? err.message : err) }, 500)
   }
 }
 

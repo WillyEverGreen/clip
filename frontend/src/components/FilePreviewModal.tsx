@@ -219,9 +219,9 @@ export default function FilePreviewModal({
           const t = await res.text()
           if (!cancelled) setTextContent(t)
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          setTextError(err?.message || 'Failed to read text content')
+          setTextError(err instanceof Error ? err.message : 'Failed to read text content')
         }
       } finally {
         if (!cancelled) setTextLoading(false)
@@ -271,7 +271,7 @@ export default function FilePreviewModal({
         if (!cancelled) {
           setZipEntries(entries)
         }
-      } catch (err: any) {
+      } catch {
         if (!cancelled) {
           setZipError('Archive could not be unpacked (unsupported format, encrypted, or corrupted).')
         }

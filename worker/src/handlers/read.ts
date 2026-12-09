@@ -179,7 +179,7 @@ export async function handleReadRaw(c: Context<{ Bindings: Env }>) {
     return handleReadFile(c)
   }
 
-  let textContent = entry.content ?? ''
+  const textContent = entry.content ?? ''
 
   // If content is encrypted, check if password was provided in query or header
   if (textContent && isEncrypted(textContent)) {

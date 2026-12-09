@@ -122,7 +122,7 @@ function LiveImageThumbnail({
       active = false
       if (blobUrlToRevoke) URL.revokeObjectURL(blobUrlToRevoke)
     }
-  }, [file.id, slug, getP2PBlob, isProtected, isAuthenticated])
+  }, [file.id, file.fileName, file.fileMime, slug, getP2PBlob, isProtected, isAuthenticated])
 
   return (
     <div
@@ -241,7 +241,6 @@ export default function LivePage() {
     isAuthenticated,
     setIsAuthenticated,
     isProtectionChecked,
-    salt,
     authError,
     authenticate,
     isP2PActive,
@@ -489,7 +488,7 @@ export default function LivePage() {
       window.removeEventListener('dragover', handleDragOver)
       window.removeEventListener('drop', handleDrop)
     }
-  }, [handleUpload, showToast])
+  }, [handleUpload, showToast, isProtected, isAuthenticated, isMobile])
 
   // Clipboard paste listener: paste images or files directly from clipboard (Ctrl+V / Cmd+V)
   useEffect(() => {
@@ -538,7 +537,7 @@ export default function LivePage() {
 
     window.addEventListener('paste', handlePaste)
     return () => window.removeEventListener('paste', handlePaste)
-  }, [handleUpload, showToast])
+  }, [handleUpload, showToast, isProtected, isAuthenticated, isMobile])
 
   const handleOpenSaveModal = useCallback(() => {
     const livePass = (slug ? sessionStorage.getItem('clip_live_pass_' + slug) : null) || ''
@@ -626,7 +625,7 @@ export default function LivePage() {
     setIsAuthenticating(true)
     try {
       await authenticate(enterPass)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Auth error:', err)
     } finally {
       setIsAuthenticating(false)
@@ -652,8 +651,8 @@ export default function LivePage() {
       setIsAuthenticated(true)
       setShowSecurityModal(false)
       showToast('LivePad is now public! Anyone with the link can join.', 'success')
-    } catch (err: any) {
-      setSecurityError(err?.message || 'Failed to make room public.')
+    } catch (err: unknown) {
+      setSecurityError(err instanceof Error ? err.message : 'Failed to make room public.')
     } finally {
       setSecurityLoading(false)
     }
@@ -683,8 +682,8 @@ export default function LivePage() {
       setNewRoomPassword('')
       setShowSecurityModal(false)
       showToast('Room password successfully updated!', 'success')
-    } catch (err: any) {
-      setSecurityError(err?.message || 'Failed to update room password.')
+    } catch (err: unknown) {
+      setSecurityError(err instanceof Error ? err.message : 'Failed to update room password.')
     } finally {
       setSecurityLoading(false)
     }
@@ -937,15 +936,15 @@ export default function LivePage() {
       try {
         const created = await createEntryWithProgress(form, () => {})
         createdSlug = created.slug
-      } catch (err: any) {
-        if (err?.error === 'slug_taken' && targetSlug) {
+      } catch (err: unknown) {
+        if ((err as { error?: string })?.error === 'slug_taken' && targetSlug) {
           // If the entry already exists, update it if the user provided the edit code
           try {
             form.append('removeFile', 'true')
             await updateEntryWithProgress(targetSlug, form, () => {})
             createdSlug = targetSlug
-          } catch (updateErr: any) {
-            if (updateErr?.error === 'wrong_edit_code') {
+          } catch (updateErr: unknown) {
+            if ((updateErr as { error?: string })?.error === 'wrong_edit_code') {
               setSaveError(`The URL '/${targetSlug}' already exists. To update it, provide its existing edit code, or choose a different custom URL.`)
             } else {
               setSaveError(`The custom URL '/${targetSlug}' is already taken. Please choose another URL.`)
@@ -953,6 +952,7 @@ export default function LivePage() {
             return
           }
         } else {
+          const apiErr = err as { error?: string }
           const errorMap: Record<string, string> = {
             slug_taken: `The URL '/${targetSlug}' is already taken. Please choose another URL.`,
             slug_invalid: 'Custom URL is invalid. Must be 3–50 lowercase alphanumeric characters or hyphens (cannot start or end with a hyphen).',
@@ -962,7 +962,7 @@ export default function LivePage() {
             file_too_large: 'Files exceed maximum upload size (50 MB total).',
             text_too_large: 'Text exceeds maximum allowable size (2 MB).',
           }
-          setSaveError(errorMap[err?.error] || err?.error || 'Failed to save clip. Please try again.')
+          setSaveError(errorMap[apiErr?.error ?? ''] || apiErr?.error || 'Failed to save clip. Please try again.')
           return
         }
       }
@@ -971,8 +971,8 @@ export default function LivePage() {
       sessionStorage.removeItem('clip_decrypt_' + createdSlug)
       showToast(`Exported to /${createdSlug}!`, 'success')
       navigate(`/${createdSlug}`)
-    } catch (err: any) {
-      setSaveError(err?.message || 'Failed to save clip. Please try again.')
+    } catch (err: unknown) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to save clip. Please try again.')
     } finally {
       setSaveSaving(false)
     }

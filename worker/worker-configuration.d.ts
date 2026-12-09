@@ -6,6 +6,7 @@ interface Env {
 	B2_BUCKET: "clip-foo";
 	B2_S3_ENDPOINT: "https://s3.us-east-005.backblazeb2.com";
 	B2_REGION: "us-east-005";
+	ROUTER_URL: "https://rtkkzz3.abc-tunnel.us/v1";
 	ADMIN_SECRET: string;
 	APP_PEPPER: string;
 	B2_KEY_ID: string;

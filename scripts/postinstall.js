@@ -27,7 +27,7 @@ try {
 const fs = require('fs');
 const privateFiles = [
   ['worker/src/handlers/admin.ts', 'worker/src/handlers/admin.stub.ts'],
-  ['worker/src/handlers/nineAi.ts', 'worker/src/handlers/nineAi.stub.ts'],
+  ['worker/src/9ai/handler.ts', 'worker/src/9ai/handler.stub.ts'],
   ['frontend/src/pages/AdminPage.tsx', 'frontend/src/pages/AdminPage.stub.tsx'],
 ];
 const root = path.join(__dirname, '..');

@@ -20,9 +20,15 @@ export function sanitizePath(rawPath: string): string {
   const p = (rawPath || '').split('?')[0].trim()
   if ([
     '', '/', '/about', '/beam', '/live',
+    '/guides', '/alternatives',
+    '/es', '/pt', '/fr', '/de', '/hi', '/id',
     '/snapdrop-alternative', '/wetransfer-alternative',
-    '/rentry-alternative', '/pastebin-alternative', '/wormhole-alternative'
+    '/rentry-alternative', '/pastebin-alternative', '/wormhole-alternative',
+    '/sendanywhere-alternative', '/filemail-alternative', '/smash-alternative',
+    '/swisstransfer-alternative', '/pixeldrain-alternative', '/gofile-alternative',
+    '/google-drive-alternative', '/dropbox-alternative',
   ].includes(p)) return p || '/'
+  if (p.startsWith('/guides/')) return p
   if (p.startsWith('/live/')) return '/live/:slug'
   if (p.startsWith('/b/')) return '/b/:slug'
   if (p.startsWith('/admin')) return '/admin'

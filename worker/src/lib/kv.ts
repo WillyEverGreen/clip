@@ -25,13 +25,15 @@ export async function getEntry(
 
 // Strip sensitive fields before returning to client
 export function toPublic(entry: Entry): PublicEntry {
-  const { editCodeHash: _h, editCodeSalt: _s, ...pub } = entry
+  const pub = { ...entry }
+  delete (pub as Partial<Entry>).editCodeHash
+  delete (pub as Partial<Entry>).editCodeSalt
   return pub
 }
 
 // Compact metadata for KV list (must be under Cloudflare 1,024 bytes limit)
 export function toPublicMetadata(entry: Entry): PublicEntry {
-  const { editCodeHash: _h, editCodeSalt: _s, content, files, bundles, ...pub } = entry
+  const { content, files, bundles, ...pub } = toPublic(entry)
   return {
     ...pub,
     bundles: bundles ? bundles.map(b => ({ id: b.id, expiresAt: b.expiresAt, files: [] })) : undefined,
