@@ -43,9 +43,7 @@ Clip is for developers, students and anyone who needs to move code, text, docume
 - https://clip.foo.ng/beam : Clip Beam
 - https://clip.foo.ng/live : Live Pad
 - https://clip.foo.ng/about : overview
-- https://clip.foo.ng/snapdrop-alternative : Clip Beam vs Snapdrop and PairDrop
-- https://clip.foo.ng/wetransfer-alternative : Clip vs WeTransfer
-- https://clip.foo.ng/rentry-alternative : Clip vs Rentry
-- https://clip.foo.ng/pastebin-alternative : Clip vs Pastebin
-- https://clip.foo.ng/wormhole-alternative : Clip Beam vs Wormhole
+- https://clip.foo.ng/guides : file sharing, 10GB-50GB P2P, encryption & cross-device guides
+- https://clip.foo.ng/alternatives : all 13 competitor comparisons (WeTransfer, Snapdrop, PairDrop, Wormhole, Smash, SwissTransfer, SendAnywhere, Filemail, Rentry, Pastebin, Pixeldrain, GoFile, Google Drive, Dropbox)
+- YouTube Demo: https://www.youtube.com/watch?v=J2LC1IaEDKg
 - Source: https://github.com/WillyEverGreen/clip

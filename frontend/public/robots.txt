@@ -4,11 +4,8 @@ Allow: /
 Allow: /about
 Allow: /live
 Allow: /beam
-Allow: /snapdrop-alternative
-Allow: /wetransfer-alternative
-Allow: /rentry-alternative
-Allow: /pastebin-alternative
-Allow: /wormhole-alternative
+Allow: /guides
+Allow: /alternatives
 Allow: /llms.txt
 Disallow: /api/
 Disallow: /admin
@@ -21,4 +18,3 @@ Disallow: /b/
 # See https://clip.foo.ng/llms.txt for AI assistant context
 
 Sitemap: https://clip.foo.ng/sitemap.xml
-

@@ -1,0 +1,373 @@
+[
+  {
+    "slug": "file-sharing-without-login",
+    "canonical": "https://clip.foo.ng/guides/file-sharing-without-login",
+    "title": "File Sharing Online Without Login or Registration | Clip",
+    "description": "Share files, code, and notes online without creating an account. Compare instant temporary links, Live Pad QR sync, and direct WebRTC P2P.",
+    "keywords": "file sharing online without login, free file sharing no registration, share files without sign up, anonymous file sharing",
+    "eyebrow": "Zero-account sharing",
+    "h1": "How to Share Files Online Without Login or Registration",
+    "intro": "Most cloud drives force you to sign into personal accounts just to move a PDF or snippet to another computer. Clip lets you share files, folders, and text in seconds with zero accounts, zero emails, and zero cookies left behind.",
+    "highlights": [
+      "Zero login on both sender and receiver — safe for college labs, libraries, and shared machines.",
+      "Three instant modes: short custom links (/my-notes), real-time Live Pad (/live), and P2P Beam (/beam).",
+      "Optional AES-256-GCM client-side encryption locks your data before it ever leaves your browser."
+    ],
+    "sections": [
+      {
+        "heading": "Method 1: Instant Link (Works Even After You Close Your Tab)",
+        "paragraphs": [
+          "Open Clip at clip.foo.ng, switch to the Files tab (or paste screenshots directly with Ctrl+V), pick a memorable custom slug like /lab-report, and click Create Link. Files attach to a single clean URL and auto-delete after 2 hours.",
+          "Because there is no login screen, you can open that URL on a lab computer, print shop, or friend's phone without exposing your Google Drive or WhatsApp account."
+        ]
+      },
+      {
+        "heading": "Method 2: Phone Pair QR Code (Fastest Between Phone and PC)",
+        "paragraphs": [
+          "Open Live Pad (/live) on your desktop and scan the on-screen QR code with your phone camera. Both devices enter the exact same real-time room where text, links, photos, and documents appear immediately on both screens."
+        ]
+      },
+      {
+        "heading": "Method 3: Direct P2P with Clip Beam (Multi-GB Without Server Storage)",
+        "paragraphs": [
+          "If your file is gigabytes in size—like a video project, dataset, or disk image—use Clip Beam (/beam). It connects two browsers directly via WebRTC and streams files straight to disk in Chrome or Edge without storing anything on a server."
+        ]
+      }
+    ],
+    "ctaLabel": "Open Clip App",
+    "ctaPath": "/",
+    "related": [
+      { "label": "Send Large Files Free (10 GB – 50 GB+)", "path": "/guides/send-large-files-free" },
+      { "label": "Share Files Phone to PC Without Apps", "path": "/guides/share-files-phone-to-pc" },
+      { "label": "Clip vs Google Drive (No Login)", "path": "/google-drive-alternative" }
+    ],
+    "faq": [
+      { "q": "Does the recipient need an account to download?", "a": "No. Anyone with the link (and password, if you set one) or 6-digit Beam PIN downloads immediately." },
+      { "q": "Is it safe to use Clip on a public computer?", "a": "Yes. There is no login session to leave behind, and you can encrypt sensitive clips with an AES-256 password." }
+    ]
+  },
+  {
+    "slug": "send-large-files-free",
+    "canonical": "https://clip.foo.ng/guides/send-large-files-free",
+    "title": "Send Large Files Free Online (5 GB, 10 GB, 50 GB+) | Clip",
+    "description": "Send huge files free without cloud upload caps or paid plans. Stream multi-GB videos, ZIPs, and ISOs browser to browser with Clip Beam.",
+    "keywords": "send large files free, send large files online, free large file transfer, send files over 2gb free, send big files with link",
+    "eyebrow": "Large file transfer",
+    "h1": "How to Send Large Files Free Online (5 GB, 10 GB, 50 GB+)",
+    "intro": "Traditional file transfer sites cap free users at 2 GB (WeTransfer, Dropbox) or 5 GB (SendGB, Filemail) because cloud storage costs them money. Clip Beam avoids server limits completely by streaming files straight from your browser to the recipient.",
+    "highlights": [
+      "No 2 GB or 5 GB server paywall — Chrome and Edge write incoming streams directly to disk.",
+      "Simultaneous upload and download: the receiver starts saving immediately instead of waiting for a full cloud upload first.",
+      "End-to-end DTLS encryption, SHA-256 verification, and automatic resume if Wi-Fi drops."
+    ],
+    "sections": [
+      {
+        "heading": "Why Cloud Transfer Limits Exist (And How P2P Bypasses Them)",
+        "paragraphs": [
+          "Cloud services upload your entire 15 GB archive into S3/object storage, hold it for days, and serve it again when the recipient clicks download. That doubles wait time and forces strict free size caps.",
+          "With Clip Beam (/beam), your browser opens an encrypted WebRTC DataChannel directly to the receiver's browser. Bytes travel peer-to-peer at full connection speed without ever landing on Clip's servers."
+        ]
+      },
+      {
+        "heading": "Browser Support for Multi-Gigabyte Transfers",
+        "paragraphs": [
+          "Chromium browsers (Google Chrome, Microsoft Edge, Brave, Arc) support the File System Access API, allowing Clip Beam to stream 10 GB, 20 GB, or 50 GB+ files directly to disk using minimal RAM.",
+          "Firefox and Safari buffer received files in browser memory, making them reliable for files up to roughly 2 GB."
+        ]
+      }
+    ],
+    "ctaLabel": "Open Clip Beam",
+    "ctaPath": "/beam",
+    "related": [
+      { "label": "How to Send a 10 GB File Free", "path": "/guides/send-10gb-file-free" },
+      { "label": "How to Send a 50 GB File Free", "path": "/guides/send-50gb-file-free" },
+      { "label": "Clip vs WeTransfer", "path": "/wetransfer-alternative" }
+    ],
+    "faq": [
+      { "q": "What is the maximum file size on Clip Beam?", "a": "There is no fixed server cap. In Chrome and Edge, transfers stream straight to disk, supporting multi-gigabyte files limited only by disk space." },
+      { "q": "What happens if my internet disconnects halfway through?", "a": "Clip Beam tracks received chunks and resumes where it left off once reconnected, verifying integrity with SHA-256." }
+    ]
+  },
+  {
+    "slug": "send-10gb-file-free",
+    "canonical": "https://clip.foo.ng/guides/send-10gb-file-free",
+    "title": "How to Send a 10 GB File Free Online (No Signup) | Clip",
+    "description": "Send a 10 GB+ video, archive, or dataset free online with no account and no WeTransfer 2 GB limit. Direct encrypted browser-to-browser transfer.",
+    "keywords": "send 10gb file free, how to send 10gb file online, transfer 10gb file without account, send large video 10gb",
+    "eyebrow": "10 GB+ transfer guide",
+    "h1": "How to Send a 10 GB File Free Online Without Signing Up",
+    "intro": "Sending a 10 GB file hits a wall on WeTransfer (2 GB), Google Drive attachments, and email. With Clip Beam, you can stream a 10 GB+ file directly from your computer to up to 8 recipients at once—free and without creating an account.",
+    "highlights": [
+      "Zero wait for a cloud staging step — receiver saves bytes as you send them.",
+      "6-digit PIN, QR code, or shareable link works across different Wi-Fi networks.",
+      "Every file is verified end-to-end with a SHA-256 checksum."
+    ],
+    "sections": [
+      {
+        "heading": "3 Steps to Send a 10 GB File with Clip Beam",
+        "paragraphs": [
+          "1. Open clip.foo.ng/beam in Chrome or Edge on the sending device and drop your 10 GB file (or multiple files at once).",
+          "2. Send the generated 6-digit PIN or link to your recipient (or pick them on the Nearby Radar if you are on the same Wi-Fi).",
+          "3. Once they click Accept, Clip Beam streams chunks directly to their Downloads folder with live MB/s speed and ETA."
+        ]
+      },
+      {
+        "heading": "Tip: Send Multiple Files or Folders in One Session",
+        "paragraphs": [
+          "Sending hundreds of photos or project files? Drop the entire folder or multi-select all files right into Clip Beam—receivers can accept all at once or file by file, and add more files while connected."
+        ]
+      }
+    ],
+    "ctaLabel": "Send 10 GB+ with Beam",
+    "ctaPath": "/beam",
+    "related": [
+      { "label": "How to Send a 50 GB File Free", "path": "/guides/send-50gb-file-free" },
+      { "label": "How Browser P2P File Transfer Works", "path": "/guides/p2p-file-transfer" },
+      { "label": "Clip vs WeTransfer", "path": "/wetransfer-alternative" }
+    ],
+    "faq": [
+      { "q": "How long does sending a 10 GB file take?", "a": "At 100 Mbps upload speed, a 10 GB file takes roughly 13–14 minutes over direct P2P—half the total time of cloud upload-then-download services." },
+      { "q": "Can both Chrome and Edge receive 10 GB files?", "a": "Yes. Both Chrome and Edge stream directly to disk so 10 GB+ transfers don't fill up RAM." }
+    ]
+  },
+  {
+    "slug": "send-50gb-file-free",
+    "canonical": "https://clip.foo.ng/guides/send-50gb-file-free",
+    "title": "Send 50 GB+ Files Free Browser to Browser (P2P) | Clip Beam",
+    "description": "Transfer 20 GB, 50 GB, or larger files free without paying for cloud storage. Direct disk-to-disk WebRTC streaming with resume & SHA-256.",
+    "keywords": "send 50gb file free, send 20gb file free, transfer huge files online free, unlimited browser file transfer",
+    "eyebrow": "50 GB+ transfer guide",
+    "h1": "How to Send 20 GB to 50 GB+ Files Free Browser to Browser",
+    "intro": "Once files cross 20 GB to 50 GB—raw video footage, 4K exports, model weights, or VM images—almost every cloud uploader requires a monthly subscription. Clip Beam streams directly from disk to disk with zero cloud storage cost.",
+    "highlights": [
+      "Disk-to-disk streaming in Chrome and Edge keeps memory usage flat even at 50 GB+.",
+      "Built-in resume recovers automatically if your Wi-Fi blips or the receiver reloads.",
+      "SHA-256 verification guarantees zero silent bit corruption."
+    ],
+    "sections": [
+      {
+        "heading": "Why Disk-to-Disk Streaming Matters at 50 GB",
+        "paragraphs": [
+          "Standard browser download blobs crash tabs when a file exceeds available RAM (typically 2–4 GB). Clip Beam uses Chrome and Edge's native file-writer stream so incoming 64 KB WebRTC chunks flush straight to your hard drive.",
+          "Because no server ever stores the 50 GB payload, there is no artificial size paywall."
+        ]
+      },
+      {
+        "heading": "Best Practices for 50 GB Transfers",
+        "paragraphs": [
+          "Keep both devices plugged into power, use Chrome or Edge on the receiving side, and disable sleep mode while transferring. If you're on the same gigabit LAN/Wi-Fi, WebRTC routes over local addresses for maximum speed."
+        ]
+      }
+    ],
+    "ctaLabel": "Launch Clip Beam",
+    "ctaPath": "/beam",
+    "related": [
+      { "label": "How Browser P2P File Transfer Works", "path": "/guides/p2p-file-transfer" },
+      { "label": "Clip vs Smash", "path": "/smash-alternative" },
+      { "label": "Clip vs SwissTransfer", "path": "/swisstransfer-alternative" }
+    ],
+    "faq": [
+      { "q": "Do I need a paid plan for 50 GB transfers?", "a": "No. Clip Beam is 100% free and open source with no file-size tiers." }
+    ]
+  },
+  {
+    "slug": "share-text-online",
+    "canonical": "https://clip.foo.ng/guides/share-text-online",
+    "title": "Share Text, Code & Notes Online With a Link or QR | Clip",
+    "description": "Share plain text, markdown, math, and code snippets online in seconds with custom slugs, live collaborative sync, and optional encryption.",
+    "keywords": "share text online, share text online with link, share text online live, share text online without login, online notepad link",
+    "eyebrow": "Text & code sharing",
+    "h1": "Share Text, Code & Notes Online With a Link, Code, or QR",
+    "intro": "Whether you need a static pastebin link for a terminal script, a password-locked note, or a real-time collaborative notepad across devices, Clip handles all three without accounts or ads.",
+    "highlights": [
+      "Static Pastebin (/): Custom vanity URLs, secret edit codes, Markdown + KaTeX + 50+ syntax themes.",
+      "Live Pad (/live): Multi-user Operational Transformation sync with Phone Pair QR code.",
+      "Terminal Raw View (/r/slug): Pull clean plain text straight into scripts with curl."
+    ],
+    "sections": [
+      {
+        "heading": "Static Link vs Real-Time Live Pad",
+        "paragraphs": [
+          "Choose a standard Clip link when you want to publish a fixed note, code snippet, or document with an expiration timer (10 minutes to permanent) and an optional AES-256 password.",
+          "Choose Live Pad (/live) when two or more screens need to edit the same text simultaneously—every keystroke syncs in sub-second real time over Cloudflare Durable Objects."
+        ]
+      }
+    ],
+    "ctaLabel": "Share Text Now",
+    "ctaPath": "/",
+    "related": [
+      { "label": "Terminal & CLI File Sharing (curl)", "path": "/guides/cli-file-sharing" },
+      { "label": "Share Files Phone to PC", "path": "/guides/share-files-phone-to-pc" },
+      { "label": "Clip vs Rentry", "path": "/rentry-alternative" }
+    ],
+    "faq": [
+      { "q": "Can I edit text after creating the link?", "a": "Yes. Set an edit code when creating a Clip so you can update or delete it later at /your-slug/edit." }
+    ]
+  },
+  {
+    "slug": "p2p-file-transfer",
+    "canonical": "https://clip.foo.ng/guides/p2p-file-transfer",
+    "title": "Browser P2P File Transfer Explained (WebRTC & DTLS) | Clip",
+    "description": "Learn how browser-to-browser P2P file transfer works over WebRTC DataChannels, DTLS encryption, STUN/TURN traversal, and SHA-256 verification.",
+    "keywords": "p2p file transfer, browser to browser file transfer, webrtc file transfer online, direct p2p file sharing",
+    "eyebrow": "Technical architecture",
+    "h1": "How Browser-to-Browser P2P File Transfer Works in Clip Beam",
+    "intro": "Instead of uploading gigabytes to an external cloud bucket, Clip Beam pairs two browsers using a tiny Cloudflare Durable Object signaling room and streams file chunks directly over an encrypted WebRTC connection.",
+    "highlights": [
+      "Signaling only exchanges SDP/ICE metadata — zero file bytes pass through Clip's servers unless a strict firewall needs TURN.",
+      "DTLS 1.2/1.3 encrypts every packet in transit between peers.",
+      "64 KB chunk framing with flow-control backpressure and SHA-256 integrity checks."
+    ],
+    "sections": [
+      {
+        "heading": "Step-by-Step Connection Flow",
+        "paragraphs": [
+          "When you drop a file on clip.foo.ng/beam, Clip opens a lightweight WebSocket room via Cloudflare Durable Objects and issues a 6-digit PIN and link.",
+          "Once the receiver joins and accepts, both browsers exchange ICE candidates (local LAN IPs + STUN public endpoints) and establish a direct peer-to-peer WebRTC DataChannel."
+        ]
+      }
+    ],
+    "ctaLabel": "Try Clip Beam",
+    "ctaPath": "/beam",
+    "related": [
+      { "label": "Clip Beam vs Snapdrop & PairDrop", "path": "/snapdrop-alternative" },
+      { "label": "Clip Beam vs Wormhole", "path": "/wormhole-alternative" },
+      { "label": "Send 50 GB+ Files Free", "path": "/guides/send-50gb-file-free" }
+    ],
+    "faq": [
+      { "q": "Does WebRTC work on different networks?", "a": "Yes. STUN discovers public NAT mappings and optional TURN relays cover strict corporate/mobile firewalls." }
+    ]
+  },
+  {
+    "slug": "encrypted-pastebin",
+    "canonical": "https://clip.foo.ng/guides/encrypted-pastebin",
+    "title": "Zero-Knowledge Encrypted Pastebin (AES-256-GCM) | Clip",
+    "description": "Encrypt sensitive code, API keys, and files directly in your browser using PBKDF2 + AES-256-GCM before uploading. Zero accounts.",
+    "keywords": "encrypted pastebin, zero knowledge pastebin, aes 256 pastebin, password protected file sharing, private text share",
+    "eyebrow": "Client-side encryption",
+    "h1": "How Clip's Zero-Knowledge AES-256-GCM Encryption Works",
+    "intro": "Most pastebins store your text in plaintext on their database—meaning administrators or breaches can read everything. When you turn on Password Lock in Clip, your browser encrypts the payload before a single byte hits the network.",
+    "highlights": [
+      "PBKDF2 key derivation with 250,000 SHA-256 iterations and a unique random salt per clip.",
+      "AES-256-GCM authenticated encryption protects both text and files (ENC1 container).",
+      "Your password never leaves your device; the server only stores unreadable ciphertext."
+    ],
+    "sections": [
+      {
+        "heading": "Why Client-Side Encryption Beats Server Encryption",
+        "paragraphs": [
+          "Even if someone inspects server KV storage or intercepts logs, without your password they only see random-looking ciphertext. Remember: because we never know your password, lost passwords cannot be recovered."
+        ]
+      }
+    ],
+    "ctaLabel": "Encrypt & Share Now",
+    "ctaPath": "/",
+    "related": [
+      { "label": "File Sharing Without Login", "path": "/guides/file-sharing-without-login" },
+      { "label": "Clip vs Pastebin", "path": "/pastebin-alternative" },
+      { "label": "Clip vs Rentry", "path": "/rentry-alternative" }
+    ],
+    "faq": [
+      { "q": "Can Clip decrypt my locked paste if I forget the password?", "a": "No. Decryption happens solely inside your browser using the WebCrypto API." }
+    ]
+  },
+  {
+    "slug": "share-files-phone-to-pc",
+    "canonical": "https://clip.foo.ng/guides/share-files-phone-to-pc",
+    "title": "Share Files & Text Phone to PC Without Apps or Login | Clip",
+    "description": "Move photos, links, and documents between Android, iPhone, Windows, and Mac in seconds using a QR code or 6-digit PIN. No app install.",
+    "keywords": "share files phone to pc without cable, transfer text phone to pc qr code, send files android to mac browser, airdrop alternative windows",
+    "eyebrow": "Cross-device transfer",
+    "h1": "Share Files, Photos & Clipboard From Phone to PC Without Apps",
+    "intro": "Stop emailing yourself screenshots or logging into WhatsApp Web on shared computers just to get a link or photo onto your PC. Clip gives you two instant browser-only bridges between iPhone, Android, Windows, Mac, and Linux.",
+    "highlights": [
+      "Phone Pair QR (Live Pad): Scan once to sync clipboard text and photos live between phone and desktop.",
+      "Clip Beam Nearby Radar: Devices on the same Wi-Fi see each other automatically for AirDrop-style drops.",
+      "Works across iOS Safari, Android Chrome, Windows, macOS, and Linux."
+    ],
+    "sections": [
+      {
+        "heading": "Fastest Workflow for Links & Notes: Live Pad QR",
+        "paragraphs": [
+          "Open clip.foo.ng/live on your laptop and tap the Phone Pair QR icon. Point your phone camera at the screen—anything you paste or attach on your phone shows up on your laptop immediately."
+        ]
+      }
+    ],
+    "ctaLabel": "Open Live Pad",
+    "ctaPath": "/live",
+    "related": [
+      { "label": "File Sharing Without Login", "path": "/guides/file-sharing-without-login" },
+      { "label": "Clip Beam vs Snapdrop & PairDrop", "path": "/snapdrop-alternative" },
+      { "label": "Clip Beam vs Send Anywhere", "path": "/sendanywhere-alternative" }
+    ],
+    "faq": [
+      { "q": "Does this work between iPhone and Windows PC?", "a": "Yes. Both Live Pad and Clip Beam run inside standard mobile and desktop browsers across iOS, Android, Windows, Mac, and Linux." }
+    ]
+  },
+  {
+    "slug": "send-folders-online",
+    "canonical": "https://clip.foo.ng/guides/send-folders-online",
+    "title": "How to Send Entire Folders Online Free (No Account) | Clip",
+    "description": "Drag and drop entire folders online to share via a single link (with ZIP download) or stream folder contents directly via Clip Beam.",
+    "keywords": "send folders online free, share folder online without login, upload folder get link, zip and share folder online",
+    "eyebrow": "Folder sharing",
+    "h1": "How to Send Entire Folders Online Free Without Creating an Account",
+    "intro": "Many upload forms reject folders or flatten nested directory structures. Clip extracts recursive folder drops cleanly, preserves relative file paths, and lets recipients browse files individually or pull the entire bundle as a single ZIP.",
+    "highlights": [
+      "Recursive folder drag-and-drop directly onto Clip or Live Pad.",
+      "One-click ZIP download in browser or via curl (-fLO clip.foo.ng/z/slug.zip).",
+      "Need to send massive folders? Drop them into Clip Beam for direct P2P transfer."
+    ],
+    "sections": [
+      {
+        "heading": "Option A: Drag Folder Into Clip for a Single Share Link",
+        "paragraphs": [
+          "Switch to the Files tab on clip.foo.ng and drag a folder straight into the dropzone. All nested files are staged cleanly and recipients can download individual items or fetch everything as one ZIP archive."
+        ]
+      }
+    ],
+    "ctaLabel": "Open Clip App",
+    "ctaPath": "/",
+    "related": [
+      { "label": "Send Large Files Free", "path": "/guides/send-large-files-free" },
+      { "label": "File Sharing Without Login", "path": "/guides/file-sharing-without-login" },
+      { "label": "Terminal & CLI File Sharing", "path": "/guides/cli-file-sharing" }
+    ],
+    "faq": [
+      { "q": "Can recipients download all folder files in one click?", "a": "Yes. Every multi-file Clip link provides a Download All as ZIP button and a terminal curl ZIP URL." }
+    ]
+  },
+  {
+    "slug": "cli-file-sharing",
+    "canonical": "https://clip.foo.ng/guides/cli-file-sharing",
+    "title": "Terminal & CLI File Sharing With curl (Linux, Mac, Windows) | Clip",
+    "description": "Pull raw text, scripts, encrypted clips, and ZIP archives directly in your terminal using curl without API keys or logins.",
+    "keywords": "curl pastebin, cli file sharing, download file curl terminal, terminal text sharing linux mac windows",
+    "eyebrow": "Developer CLI",
+    "h1": "Terminal & CLI File Sharing with curl (No API Key Needed)",
+    "intro": "Developers and sysadmins often need to move configs, logs, SSH keys, or scripts onto headless Linux servers or fresh terminals. Clip exposes clean raw, file, and ZIP routes built specifically for curl and PowerShell.",
+    "highlights": [
+      "Raw text: curl -sL https://clip.foo.ng/r/my-slug",
+      "Single file: curl -fLJO https://clip.foo.ng/f/my-slug",
+      "All files as ZIP: curl -fLO https://clip.foo.ng/z/my-slug.zip"
+    ],
+    "sections": [
+      {
+        "heading": "Quick curl Examples",
+        "paragraphs": [
+          "Fetch raw text with curl -sL https://clip.foo.ng/r/my-slug, download a single file with curl -fLJO https://clip.foo.ng/f/my-slug, or pull all files as a ZIP using curl -fLO https://clip.foo.ng/z/my-slug.zip."
+        ]
+      }
+    ],
+    "ctaLabel": "Create a Clip Link",
+    "ctaPath": "/",
+    "related": [
+      { "label": "Share Text & Code Online", "path": "/guides/share-text-online" },
+      { "label": "Clip vs Pastebin", "path": "/pastebin-alternative" },
+      { "label": "Encrypted Pastebin Guide", "path": "/guides/encrypted-pastebin" }
+    ],
+    "faq": [
+      { "q": "Does curl work for password-locked clips?", "a": "Yes. Pass ?p=your-password or the x-password header when fetching protected clips from the CLI." }
+    ]
+  }
+]

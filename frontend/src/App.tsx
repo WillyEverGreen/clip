@@ -17,6 +17,9 @@ const loaders = {
   beam: () => import('./beam/BeamPage'),
   big: () => import('./pages/BigFilePage'),
   alt: () => import('./pages/AlternativePage'),
+  altHub: () => import('./pages/AlternativesHubPage'),
+  guide: () => import('./pages/GuidePage'),
+  locale: () => import('./pages/LocalePage'),
 }
 const CreatePage  = lazyWithRetry(loaders.create)
 const ViewPage    = lazyWithRetry(loaders.view)
@@ -27,6 +30,9 @@ const AboutPage   = lazyWithRetry(loaders.about)
 const BeamPage    = lazyWithRetry(loaders.beam)
 const BigFilePage = lazyWithRetry(loaders.big)
 const AlternativePage = lazyWithRetry(loaders.alt)
+const AlternativesHubPage = lazyWithRetry(loaders.altHub)
+const GuidePage = lazyWithRetry(loaders.guide)
+const LocalePage = lazyWithRetry(loaders.locale)
 
 /** Once the page in front of the visitor is up, fetch the main pages quietly so moving between them is instant. */
 function useWarmPages() {
@@ -95,11 +101,28 @@ export default function App() {
           <Route path="/live/:slug"  element={<LivePage />} />
           <Route path="/about"       element={<AboutPage />} />
           <Route path="/beam"        element={<BeamPage />} />
-          <Route path="/snapdrop-alternative"   element={<AlternativePage kind="snapdrop" />} />
-          <Route path="/wetransfer-alternative" element={<AlternativePage kind="wetransfer" />} />
-          <Route path="/rentry-alternative"     element={<AlternativePage kind="rentry" />} />
-          <Route path="/pastebin-alternative"   element={<AlternativePage kind="pastebin" />} />
-          <Route path="/wormhole-alternative"   element={<AlternativePage kind="wormhole" />} />
+          <Route path="/alternatives"            element={<AlternativesHubPage />} />
+          <Route path="/snapdrop-alternative"    element={<AlternativePage kind="snapdrop" />} />
+          <Route path="/wetransfer-alternative"  element={<AlternativePage kind="wetransfer" />} />
+          <Route path="/rentry-alternative"      element={<AlternativePage kind="rentry" />} />
+          <Route path="/pastebin-alternative"    element={<AlternativePage kind="pastebin" />} />
+          <Route path="/wormhole-alternative"    element={<AlternativePage kind="wormhole" />} />
+          <Route path="/sendanywhere-alternative" element={<AlternativePage kind="sendanywhere" />} />
+          <Route path="/filemail-alternative"    element={<AlternativePage kind="filemail" />} />
+          <Route path="/smash-alternative"       element={<AlternativePage kind="smash" />} />
+          <Route path="/swisstransfer-alternative" element={<AlternativePage kind="swisstransfer" />} />
+          <Route path="/pixeldrain-alternative"  element={<AlternativePage kind="pixeldrain" />} />
+          <Route path="/gofile-alternative"      element={<AlternativePage kind="gofile" />} />
+          <Route path="/google-drive-alternative" element={<AlternativePage kind="google-drive" />} />
+          <Route path="/dropbox-alternative"     element={<AlternativePage kind="dropbox" />} />
+          <Route path="/guides"      element={<GuidePage />} />
+          <Route path="/guides/:slug" element={<GuidePage />} />
+          <Route path="/es"          element={<LocalePage lang="es" />} />
+          <Route path="/pt"          element={<LocalePage lang="pt" />} />
+          <Route path="/fr"          element={<LocalePage lang="fr" />} />
+          <Route path="/de"          element={<LocalePage lang="de" />} />
+          <Route path="/hi"          element={<LocalePage lang="hi" />} />
+          <Route path="/id"          element={<LocalePage lang="id" />} />
           <Route path="/b/:slug"     element={<BigFilePage />} />
           <Route path="/admin"      element={<AdminPage />} />
           <Route path="/:slug"       element={<ViewPage />} />

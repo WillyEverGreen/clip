@@ -1,0 +1,148 @@
+[
+  {
+    "lang": "es",
+    "path": "/es",
+    "canonical": "https://clip.foo.ng/es",
+    "label": "Español",
+    "title": "Clip - Compartir Archivos y Texto Gratis Sin Registro",
+    "description": "Comparte archivos grandes, código y notas gratis sin cuenta. Enlaces personalizados, cifrado AES-256 en tu navegador, Live Pad y P2P.",
+    "keywords": "compartir archivos gratis sin registro, enviar archivos grandes online, pastebin cifrado, alternativa wetransfer gratis, compartir texto con enlace",
+    "h1": "Comparte Archivos y Texto Gratis Sin Registro",
+    "subtitle": "Sube archivos, pega código o notas, protege con contraseña AES-256 en tu navegador o envía archivos enormes de navegador a navegador con Clip Beam.",
+    "ctaCreate": "Crear enlace ahora",
+    "ctaBeam": "Abrir Clip Beam (P2P)",
+    "ctaLive": "Abrir Live Pad",
+    "featuresTitle": "Todo en un solo lugar, sin crear cuenta",
+    "features": [
+      { "title": "Enlaces instantáneos y slugs propios", "body": "Pega texto, Markdown o varios archivos y elige tu propio enlace corto y temporizador de expiración (de 10 minutos a permanente)." },
+      { "title": "Cifrado AES-256-GCM en tu navegador", "body": "Añade una contraseña y tu texto o archivos se cifran localmente antes de subirse. El servidor nunca conoce tu clave." },
+      { "title": "Clip Beam: envía gigabytes sin subirlos", "body": "Transfiere archivos enormes directamente entre navegadores con WebRTC cifrado, sin límite de 2 GB en Chrome/Edge y con reanudación." },
+      { "title": "Live Pad en tiempo real + código QR", "body": "Edita texto y comparte fotos al instante entre móvil y ordenador escaneando el código QR." }
+    ],
+    "faq": [
+      { "q": "¿Necesito registrarme o dar mi correo?", "a": "No. Clip funciona al instante sin cuentas, correos ni anuncios." },
+      { "q": "¿Cuál es el límite de tamaño gratis?", "a": "Con Clip Beam no hay límite de servidor: Chrome y Edge guardan directo en disco archivos de varios gigabytes." }
+    ]
+  },
+  {
+    "lang": "pt",
+    "path": "/pt",
+    "canonical": "https://clip.foo.ng/pt",
+    "label": "Português",
+    "title": "Clip - Compartilhar Arquivos e Texto Grátis Sem Conta",
+    "description": "Envie arquivos grandes, códigos e notas grátis sem cadastro. Links curtos, criptografia AES-256 no navegador, Live Pad e P2P.",
+    "keywords": "compartilhar arquivos gratis sem cadastro, enviar arquivos grandes online, alternativa wetransfer gratis, pastebin criptografado",
+    "h1": "Compartilhe Arquivos e Textos Grátis Sem Cadastro",
+    "subtitle": "Cole códigos, envie vários arquivos com links curtos, proteja com senha AES-256 no navegador ou transfira gigabytes via P2P com o Clip Beam.",
+    "ctaCreate": "Criar link agora",
+    "ctaBeam": "Abrir Clip Beam (P2P)",
+    "ctaLive": "Abrir Live Pad",
+    "featuresTitle": "Rápido, privado e sem login",
+    "features": [
+      { "title": "Zero cadastro, links personalizados", "body": "Gere links curtos na hora e escolha quando eles expiram (de 10 minutos a permanente)." },
+      { "title": "Criptografia AES-256-GCM no navegador", "body": "Seu texto e arquivos são criptografados localmente antes do envio." },
+      { "title": "Clip Beam: P2P direto entre navegadores", "body": "Envie arquivos gigantes sem limite de 2 GB no Chrome/Edge, direto da sua máquina para o destinatário." },
+      { "title": "Live Pad em tempo real + QR Code", "body": "Sincronize notas e fotos entre celular e computador escaneando o QR Code." }
+    ],
+    "faq": [
+      { "q": "Precisa criar conta para baixar ou enviar?", "a": "Não. Basta abrir o site e criar o link ou código PIN de 6 dígitos." },
+      { "q": "Como funciona o envio sem upload em nuvem?", "a": "O Clip Beam usa WebRTC criptografado para enviar direto de navegador para navegador." }
+    ]
+  },
+  {
+    "lang": "fr",
+    "path": "/fr",
+    "canonical": "https://clip.foo.ng/fr",
+    "label": "Français",
+    "title": "Clip - Partage de Fichiers et Texte Gratuit Sans Compte",
+    "description": "Partagez fichiers volumineux, code et notes gratuitement sans inscription. Chiffrement AES-256 côté navigateur, Live Pad et P2P.",
+    "keywords": "partage de fichiers gratuit sans inscription, envoyer gros fichiers gratuit, alternative wetransfer, pastebin chiffré",
+    "h1": "Partagez Fichiers et Texte Gratuitement Sans Inscription",
+    "subtitle": "Créez des liens courts pour vos fichiers et notes, chiffrez en AES-256 dans votre navigateur ou transférez plusieurs Go en pair-à-pair avec Clip Beam.",
+    "ctaCreate": "Créer un lien",
+    "ctaBeam": "Ouvrir Clip Beam (P2P)",
+    "ctaLive": "Ouvrir Live Pad",
+    "featuresTitle": "Simple, rapide et sans compte",
+    "features": [
+      { "title": "Liens personnalisés sans compte", "body": "Partagez texte, Markdown ou fichiers en quelques secondes avec expiration configurable." },
+      { "title": "Chiffrement AES-256-GCM local", "body": "Chiffrez dans votre navigateur avant envoi : le serveur ne voit jamais votre mot de passe." },
+      { "title": "Clip Beam : transfert P2P illimité", "body": "Envoyez de très gros fichiers directement entre navigateurs sans file d'attente serveur." },
+      { "title": "Live Pad temps réel + QR Code", "body": "Synchronisez texte et photos entre téléphone et PC en un scan." }
+    ],
+    "faq": [
+      { "q": "Faut-il un compte pour recevoir un fichier ?", "a": "Non. Aucun compte ni e-mail n'est requis." }
+    ]
+  },
+  {
+    "lang": "de",
+    "path": "/de",
+    "canonical": "https://clip.foo.ng/de",
+    "label": "Deutsch",
+    "title": "Clip - Dateien & Text Kostenlos Teilen Ohne Anmeldung",
+    "description": "Teile große Dateien, Code und Notizen kostenlos ohne Account. Browser-seitige AES-256-Verschlüsselung, Live Pad & P2P-Transfer.",
+    "keywords": "dateien kostenlos teilen ohne anmeldung, große dateien senden kostenlos, wetransfer alternative, verschlüsseltes pastebin",
+    "h1": "Dateien & Text Kostenlos Teilen — Ohne Anmeldung",
+    "subtitle": "Erstelle sofort Kurzlinks für Code und Dateien, verschlüssele per AES-256 im Browser oder streame Gigabyte direkt P2P mit Clip Beam.",
+    "ctaCreate": "Link erstellen",
+    "ctaBeam": "Clip Beam öffnen (P2P)",
+    "ctaLive": "Live Pad öffnen",
+    "featuresTitle": "Privat, schnell & komplett kostenlos",
+    "features": [
+      { "title": "Eigene Links ohne Registrierung", "body": "Teile Markdown, Code oder Dateien sofort mit frei wählbarer Ablaufzeit." },
+      { "title": "Clientseitige AES-256-GCM-Verschlüsselung", "body": "Optionaler Passwortschutz verschlüsselt Daten direkt in deinem Browser vor dem Upload." },
+      { "title": "Clip Beam: Direktes Browser-P2P", "body": "Sende mehrgigabytegroße Dateien per WebRTC ohne Cloud-Upload und mit automatischer Fortsetzung." },
+      { "title": "Echtzeit-Live-Pad & Smartphone-QR", "body": "Texte und Fotos per QR-Code blitzschnell zwischen Handy und PC synchronisieren." }
+    ],
+    "faq": [
+      { "q": "Ist Clip wirklich kostenlos und ohne Login?", "a": "Ja, komplett kostenlos, ohne Account und Open Source." }
+    ]
+  },
+  {
+    "lang": "hi",
+    "path": "/hi",
+    "canonical": "https://clip.foo.ng/hi",
+    "label": "हिन्दी",
+    "title": "Clip - फ्री फाइल और टेक्स्ट शेयरिंग बिना अकाउंट",
+    "description": "बिना साइन-अप के बड़ी फाइलें, कोड और नोट्स फ्री में शेयर करें। ब्राउज़र AES-256 एन्क्रिप्शन, QR Live Pad और P2P ट्रांसफर।",
+    "keywords": "free file sharing hindi, bina account file share kaise kare, send large files free, qr code file transfer phone to pc",
+    "h1": "बिना अकाउंट के फ्री फाइल और टेक्स्ट शेयरिंग",
+    "subtitle": "कोड, नोट्स या फाइलें पेस्ट करें और तुरंत शॉर्ट लिंक पाएं—या Clip Beam से बिना सर्वर अपलोड किए बड़ी फाइलें सीधे ब्राउज़र से भेजें।",
+    "ctaCreate": "लिंक बनाएं",
+    "ctaBeam": "Clip Beam खोलें (P2P)",
+    "ctaLive": "Live Pad खोलें",
+    "featuresTitle": "तेज़, सुरक्षित और 100% फ्री",
+    "features": [
+      { "title": "जीरो लॉगिन और कस्टम लिंक", "body": "बिना ईमेल या अकाउंट के तुरंत शेयर करने योग्य लिंक और कस्टम नाम पाएं।" },
+      { "title": "ब्राउज़र में AES-256 पासवर्ड लॉक", "body": "अपलोड से पहले ही आपका डेटा आपके ब्राउज़र में एन्क्रिप्ट हो जाता है।" },
+      { "title": "Clip Beam: बड़ी फाइलें सीधे भेजें", "body": "Chrome और Edge में मल्टी-GB फाइलें बिना किसी क्लाउड लिमिट के सीधे रिसीवर तक भेजें।" },
+      { "title": "फोन से पीसी QR सिंक", "body": "Live Pad का QR कोड स्कैन करके मोबाइल और लैपटॉप के बीच टेक्स्ट व फोटो तुरंत भेजें।" }
+    ],
+    "faq": [
+      { "q": "क्या फाइल भेजने या डाउनलोड करने के लिए अकाउंट चाहिए?", "a": "नहीं, Clip पूरी तरह से बिना लॉगिन और फ्री है।" }
+    ]
+  },
+  {
+    "lang": "id",
+    "path": "/id",
+    "canonical": "https://clip.foo.ng/id",
+    "label": "Indonesia",
+    "title": "Clip - Berbagi File dan Teks Gratis Tanpa Akun",
+    "description": "Kirim file besar, kode, dan catatan gratis tanpa daftar. Enkripsi AES-256 di browser, tautan kustom, Live Pad QR, dan P2P.",
+    "keywords": "kirim file besar gratis tanpa login, berbagi file online gratis, alternatif wetransfer, pastebin terenkripsi",
+    "h1": "Berbagi File dan Teks Gratis Tanpa Daftar Akun",
+    "subtitle": "Tempel teks atau kirim file dengan tautan singkat, lindungi dengan enkripsi AES-256 di browser, atau transfer multi-GB langsung via Clip Beam P2P.",
+    "ctaCreate": "Buat Tautan",
+    "ctaBeam": "Buka Clip Beam (P2P)",
+    "ctaLive": "Buka Live Pad",
+    "featuresTitle": "Cepat, privat, dan tanpa registrasi",
+    "features": [
+      { "title": "Tautan instan tanpa login", "body": "Bagikan catatan, kode, atau banyak file sekaligus dengan batas waktu otomatis." },
+      { "title": "Enkripsi AES-256-GCM di browser", "body": "Data dikunci di perangkat Anda sebelum diunggah sehingga server hanya menyimpan ciphertext." },
+      { "title": "Clip Beam: P2P langsung antar browser", "body": "Kirim file berukuran besar langsung tanpa batas cloud di Chrome dan Edge." },
+      { "title": "Live Pad real-time + QR Ponsel", "body": "Pindahkan teks dan foto dari HP ke PC cukup dengan memindai QR Code." }
+    ],
+    "faq": [
+      { "q": "Apakah penerima perlu membuat akun?", "a": "Tidak. Cukup buka tautan atau masukkan PIN 6 digit Clip Beam." }
+    ]
+  }
+]

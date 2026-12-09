@@ -428,5 +428,228 @@
         "a": "Yes. Clip Beam uses WebRTC with STUN/TURN traversal, so it works whether devices are on the same Wi-Fi or across different continents."
       }
     ]
+  },
+  "sendanywhere": {
+    "path": "/sendanywhere-alternative",
+    "canonical": "https://clip.foo.ng/sendanywhere-alternative",
+    "seoTitle": "Clip Beam vs Send Anywhere - Browser P2P With No App",
+    "description": "Compare Clip Beam and Send Anywhere: zero app installs, 6-digit PIN browser P2P transfer, no ads, and multi-GB streaming. Free.",
+    "keywords": "send anywhere alternative, sendanywhere web alternative, 6 digit key file transfer, browser p2p file sharing, no app file transfer",
+    "eyebrow": "Send Anywhere alternative",
+    "h1": "Clip Beam vs Send Anywhere: 6-Digit PIN File Transfer",
+    "intro": "Send Anywhere made 6-digit key transfers famous, but its free web version shows ads, throttles large transfers, and pushes native apps. Clip Beam runs 100% in your browser with a 6-digit PIN, zero ads, and direct WebRTC streaming.",
+    "columns": { "clip": "Clip Beam", "other": "Send Anywhere" },
+    "rows": [
+      { "feature": "6-digit PIN transfer", "clip": "Built in (plus link, QR, and nearby radar)", "other": "Built in" },
+      { "feature": "App required for big files", "clip": "None — Chrome & Edge stream straight to disk", "other": "Desktop/mobile app pushed for large or batch transfers" },
+      { "feature": "Ads on web", "clip": "Zero ads, zero popups", "other": "Display ads on the free web version" },
+      { "feature": "Multi-receiver transfer", "clip": "Up to 8 receivers simultaneously", "other": "Single receiver per key" },
+      { "feature": "SHA-256 verification & resume", "clip": "Yes, automatic resume + SHA-256 hash check", "other": "Limited browser resume" },
+      { "feature": "Live text & code sharing", "clip": "Included (Live Pad + Markdown pastebin)", "other": "File-focused" },
+      { "feature": "Cost", "clip": "100% Free & Open Source", "other": "Free with paid Pro subscription" }
+    ],
+    "whenOtherTitle": "When Send Anywhere is the better choice",
+    "whenOther": [
+      "You want native iOS/Android background transfers without keeping a browser tab open.",
+      "You use Send Anywhere's cloud link storage for 48-hour asynchronous downloads."
+    ],
+    "crossLink": { "label": "Clip Beam vs Snapdrop & PairDrop", "path": "/snapdrop-alternative" },
+    "faq": [
+      { "q": "Does Clip Beam also use a 6-digit code like Send Anywhere?", "a": "Yes. Open clip.foo.ng/beam, select your files, and share the 6-digit PIN, QR code, or direct link." },
+      { "q": "Do I have to install an app for 10 GB+ files?", "a": "No. In Chrome and Edge, Clip Beam writes incoming bytes straight to disk using the File System Access API." }
+    ]
+  },
+  "filemail": {
+    "path": "/filemail-alternative",
+    "canonical": "https://clip.foo.ng/filemail-alternative",
+    "seoTitle": "Clip vs Filemail - Free Large File Transfer Without 5 GB Cap",
+    "description": "Compare Clip and Filemail: skip the 5 GB free cap and email forms with direct browser P2P transfer, AES-256 encryption, and custom URLs.",
+    "keywords": "filemail alternative, send files larger than 5gb free, free file transfer no email, webrtc large file sharing",
+    "eyebrow": "Filemail alternative",
+    "h1": "Clip vs Filemail: Send Beyond the 5 GB Free Limit",
+    "intro": "Filemail gives you 5 GB per free transfer via cloud servers and pushes desktop software or paid tiers for bigger payloads. Clip combines fast edge links with direct browser-to-browser Clip Beam streaming so multi-GB transfers never wait on a cloud queue.",
+    "columns": { "clip": "Clip", "other": "Filemail" },
+    "rows": [
+      { "feature": "Free size cap", "clip": "No fixed cap in Chrome/Edge via Beam P2P", "other": "5 GB cap on the free plan" },
+      { "feature": "Account or email required", "clip": "Never", "other": "No account for basic 5 GB; email form shown" },
+      { "feature": "Client-side encryption", "clip": "AES-256-GCM in browser before upload", "other": "Paid plans for password/extra security" },
+      { "feature": "Custom vanity URL", "clip": "Custom slugs anytime for free", "other": "Custom subdomain on paid plans" },
+      { "feature": "Code, notes & live pad", "clip": "Markdown, KaTeX, syntax highlighting & Live Pad", "other": "Files only" },
+      { "feature": "Cost", "clip": "100% Free & Open Source", "other": "Freemium ($10–$24+/mo Pro)" }
+    ],
+    "whenOtherTitle": "When Filemail is the better choice",
+    "whenOther": [
+      "You need automated email notifications when a recipient downloads a 5 GB file days later.",
+      "You want an Outlook/desktop plugin for regular corporate client deliveries."
+    ],
+    "crossLink": { "label": "Clip vs Smash", "path": "/smash-alternative" },
+    "faq": [
+      { "q": "Can Clip send files larger than Filemail's 5 GB limit?", "a": "Yes. With Clip Beam, data flows directly from your browser to the recipient's browser over WebRTC with no 5 GB server wall." },
+      { "q": "Can I password-protect files for free?", "a": "Yes. Clip lets you set a browser-side AES-256-GCM password lock for free without upgrading to a paid tier." }
+    ]
+  },
+  "smash": {
+    "path": "/smash-alternative",
+    "canonical": "https://clip.foo.ng/smash-alternative",
+    "seoTitle": "Clip vs Smash (FromSmash) - P2P Transfer + Encrypted Notes",
+    "description": "Compare Clip and Smash: instant browser-to-browser transfer without server upload queues, plus live collaborative notes and CLI curl.",
+    "keywords": "smash alternative, fromsmash alternative, send large files without upload wait, free file sharing online",
+    "eyebrow": "Smash alternative",
+    "h1": "Clip vs Smash: Instant P2P Without Upload Queues",
+    "intro": "Smash removes file-size caps by storing files in the cloud, though free transfers over 2 GB sit behind priority queues. Clip Beam skips cloud storage entirely by streaming directly between browsers, and adds an encrypted pastebin and real-time Live Pad.",
+    "columns": { "clip": "Clip", "other": "Smash (FromSmash)" },
+    "rows": [
+      { "feature": "Transfer speed / priority", "clip": "Direct browser-to-browser P2P (no server queue)", "other": "Uploads over 2 GB deprioritized on free tier" },
+      { "feature": "Client-side encryption", "clip": "Zero-knowledge AES-256-GCM in browser", "other": "Password protection + server-side encryption" },
+      { "feature": "Text, code & live notes", "clip": "Full Markdown pastebin + real-time Live Pad", "other": "File transfers only" },
+      { "feature": "Terminal / curl support", "clip": "curl -sL clip.foo.ng/r/<slug>", "other": "Web UI / paid API" },
+      { "feature": "Custom URL slugs", "clip": "Free custom slugs (/my-link)", "other": "Custom link requires paid plan" },
+      { "feature": "Cost", "clip": "100% Free & Open Source", "other": "Free tier + Pro/Team subscriptions" }
+    ],
+    "whenOtherTitle": "When Smash is the better choice",
+    "whenOther": [
+      "You want to upload a 10 GB video once and leave the link active for 7 days while your computer is off.",
+      "You need custom branded download wallpapers for agency clients."
+    ],
+    "crossLink": { "label": "Clip vs SwissTransfer", "path": "/swisstransfer-alternative" },
+    "faq": [
+      { "q": "Why is Clip Beam faster than cloud uploaders when both users are online?", "a": "Cloud uploaders make you upload the entire file first before the recipient can finish downloading. Clip Beam streams chunks directly as the receiver saves them." }
+    ]
+  },
+  "swisstransfer": {
+    "path": "/swisstransfer-alternative",
+    "canonical": "https://clip.foo.ng/swisstransfer-alternative",
+    "seoTitle": "Clip vs SwissTransfer - Zero-Knowledge Encryption & Live Pad",
+    "description": "Compare Clip and SwissTransfer: browser-side AES-256 encryption, P2P large file streaming, custom URLs, and real-time notepad.",
+    "keywords": "swisstransfer alternative, infomaniak swisstransfer vs clip, encrypted file sharing free, 50gb file transfer",
+    "eyebrow": "SwissTransfer alternative",
+    "h1": "Clip vs SwissTransfer: P2P Transfers & Encrypted Notes",
+    "intro": "SwissTransfer is respected for Swiss privacy and its 50 GB free cloud allowance, though it enforces download count limits, regional CAPTCHAs, and has no text/code sharing. Clip offers zero-CAPTCHA direct P2P transfers, browser-side AES-256 encryption, and a Live Pad.",
+    "columns": { "clip": "Clip", "other": "SwissTransfer" },
+    "rows": [
+      { "feature": "Account / verification", "clip": "Zero account, zero email verification", "other": "No account; email/CAPTCHA checks on sends" },
+      { "feature": "Zero-knowledge encryption", "clip": "AES-256-GCM in browser (server never sees keys)", "other": "Optional password + Swiss server storage" },
+      { "feature": "Large file ceiling", "clip": "Unlimited P2P via Clip Beam (Chrome/Edge)", "other": "50 GB cloud limit, 500 transfers/day cap" },
+      { "feature": "Text, markdown & live sync", "clip": "Built-in Live Pad + Markdown + KaTeX + CLI", "other": "Files only" },
+      { "feature": "Custom URLs", "clip": "Any available custom slug for free", "other": "Random generated link only" },
+      { "feature": "Open source", "clip": "100% Open Source on GitHub", "other": "Proprietary web service" }
+    ],
+    "whenOtherTitle": "When SwissTransfer is the better choice",
+    "whenOther": [
+      "You need Swiss-hosted asynchronous storage for up to 30 days so recipients can download anytime.",
+      "You send large 20–50 GB archives to recipients who are in a different time zone."
+    ],
+    "crossLink": { "label": "Clip vs Pixeldrain", "path": "/pixeldrain-alternative" },
+    "faq": [
+      { "q": "Does Clip require CAPTCHAs or email confirmation like some cloud transfer tools?", "a": "No. Open Clip, paste or drop your files, and get your link or 6-digit Beam PIN immediately." }
+    ]
+  },
+  "pixeldrain": {
+    "path": "/pixeldrain-alternative",
+    "canonical": "https://clip.foo.ng/pixeldrain-alternative",
+    "seoTitle": "Clip vs Pixeldrain - Unthrottled P2P & Encrypted Sharing",
+    "description": "Compare Clip and Pixeldrain: no bandwidth throttling, client-side AES-256 encryption, custom links, and collaborative Live Pad.",
+    "keywords": "pixeldrain alternative, pixeldrain speed limit alternative, fast free file sharing no throttle, encrypted file share",
+    "eyebrow": "Pixeldrain alternative",
+    "h1": "Clip vs Pixeldrain: Unthrottled Speed & Client Encryption",
+    "intro": "Pixeldrain is great for hosting public files up to 20 GB, though free downloads throttle once global bandwidth quotas fill up. Clip Beam connects sender and receiver directly at full peer bandwidth, and adds AES-256 client-side encryption for private shares.",
+    "columns": { "clip": "Clip", "other": "Pixeldrain" },
+    "rows": [
+      { "feature": "Download speed limits", "clip": "Full P2P network speed via Clip Beam", "other": "Throttled after 6 GB/day free bandwidth quota" },
+      { "feature": "Client-side encryption", "clip": "Optional AES-256-GCM in browser", "other": "No end-to-end client encryption" },
+      { "feature": "Custom URL slugs", "clip": "Free custom slugs + secret edit codes", "other": "Random IDs only" },
+      { "feature": "Collaborative live notepad", "clip": "Live Pad with Phone Pair QR & OT sync", "other": "File hosting only" },
+      { "feature": "Open source", "clip": "100% Open Source", "other": "Partially open / SaaS hosted" }
+    ],
+    "whenOtherTitle": "When Pixeldrain is the better choice",
+    "whenOther": [
+      "You want to host a public video or image gallery that stays online for 60 days without keeping your PC on.",
+      "You want built-in streaming video playback directly on the download page."
+    ],
+    "crossLink": { "label": "Clip vs GoFile", "path": "/gofile-alternative" },
+    "faq": [
+      { "q": "Does Clip throttle download speeds?", "a": "No. Clip Beam streams directly between browsers over WebRTC, so transfers run as fast as your connection allows." }
+    ]
+  },
+  "gofile": {
+    "path": "/gofile-alternative",
+    "canonical": "https://clip.foo.ng/gofile-alternative",
+    "seoTitle": "Clip vs GoFile - Ad-Free Encrypted Sharing & Live Sync",
+    "description": "Compare Clip and GoFile: zero ads, client-side AES-256 encryption, custom vanity URLs, CLI curl access, and P2P transfers.",
+    "keywords": "gofile alternative, gofile io alternative no ads, private file sharing, anonymous encrypted file upload",
+    "eyebrow": "GoFile alternative",
+    "h1": "Clip vs GoFile: Clean, Ad-Free & Encrypted File Sharing",
+    "intro": "GoFile offers unlimited cloud uploads, but free users often encounter ads, cold-storage lockouts, or server congestion. Clip stays 100% ad-free and open source, combining custom links, browser-side encryption, and direct P2P Beam transfers.",
+    "columns": { "clip": "Clip", "other": "GoFile" },
+    "rows": [
+      { "feature": "Ads & popups", "clip": "Zero ads, zero trackers", "other": "Display ads on free download pages" },
+      { "feature": "Client-side encryption", "clip": "AES-256-GCM in browser", "other": "Paid tier for encrypted/private features" },
+      { "feature": "Custom URLs & edit codes", "clip": "Free custom slugs & secret edit codes", "other": "Random folder IDs" },
+      { "feature": "Text, code & live pad", "clip": "Built-in Markdown, KaTeX, Live Pad & curl", "other": "File folders only" },
+      { "feature": "Direct P2P (zero server storage)", "clip": "Clip Beam WebRTC streaming", "other": "Cloud server storage only" }
+    ],
+    "whenOtherTitle": "When GoFile is the better choice",
+    "whenOther": [
+      "You need a permanent-style public download folder that remains active as long as people download it.",
+      "You want to upload multi-GB files asynchronously without both peers online."
+    ],
+    "crossLink": { "label": "Clip vs Google Drive", "path": "/google-drive-alternative" },
+    "faq": [
+      { "q": "Is Clip completely ad-free?", "a": "Yes. Clip has zero banner ads, zero popups, and no paid upsell walls." }
+    ]
+  },
+  "google-drive": {
+    "path": "/google-drive-alternative",
+    "canonical": "https://clip.foo.ng/google-drive-alternative",
+    "seoTitle": "Clip vs Google Drive - Share Files Without Logging In",
+    "description": "Compare Clip and Google Drive for quick sharing: zero login on shared PCs, instant QR transfer, self-destruct links, and P2P Beam.",
+    "keywords": "google drive alternative no login, share files without google account, transfer files shared computer, quick file share",
+    "eyebrow": "Google Drive alternative",
+    "h1": "Clip vs Google Drive: Share Without Logging Into Shared PCs",
+    "intro": "Google Drive is built for long-term cloud storage, not quick sharing on a lab, library, or friend's computer. Signing into your Google account on someone else's machine risks leaving your email and Drive exposed. Clip needs zero login on either side.",
+    "columns": { "clip": "Clip", "other": "Google Drive" },
+    "rows": [
+      { "feature": "Account required", "clip": "None — works instantly in any browser", "other": "Google account mandatory to upload" },
+      { "feature": "Safe on public/lab PCs", "clip": "Yes — nothing to log into or forget to sign out", "other": "Risk leaving your entire Google session open" },
+      { "feature": "Zero-knowledge encryption", "clip": "Optional AES-256-GCM in browser", "other": "Google holds server encryption keys" },
+      { "feature": "Auto-expiring links", "clip": "10 min to 30 days, or 2h file auto-delete", "other": "Manual unsharing required" },
+      { "feature": "Phone-to-PC QR sync", "clip": "Instant Live Pad QR code", "other": "Requires Drive app or mobile browser login" }
+    ],
+    "whenOtherTitle": "When Google Drive is the better choice",
+    "whenOther": [
+      "You want 15 GB of long-term personal cloud backup and Google Docs/Sheets editing.",
+      "You are collaborating with a team over months with granular folder permissions."
+    ],
+    "crossLink": { "label": "Clip vs Dropbox", "path": "/dropbox-alternative" },
+    "faq": [
+      { "q": "Why use Clip instead of Google Drive in college labs or offices?", "a": "You never type your password on a shared computer. Open clip.foo.ng, scan the QR code or enter a custom link, grab your file, and close the tab." }
+    ]
+  },
+  "dropbox": {
+    "path": "/dropbox-alternative",
+    "canonical": "https://clip.foo.ng/dropbox-alternative",
+    "seoTitle": "Clip vs Dropbox - Instant File Sharing Without Sync Apps",
+    "description": "Compare Clip and Dropbox: no account, no 2 GB storage cap, zero desktop sync bloat, browser-to-browser P2P, and encrypted links.",
+    "keywords": "dropbox alternative free, share files without dropbox account, dropbox 2gb limit alternative, instant file link",
+    "eyebrow": "Dropbox alternative",
+    "h1": "Clip vs Dropbox: Quick File Links Without Account Bloat",
+    "intro": "Dropbox limits free accounts to 2 GB total storage and prompts recipients to sign in or install sync apps. Clip lets you share code, notes, and files immediately with custom URLs—or stream massive files directly via Clip Beam with zero storage cap.",
+    "columns": { "clip": "Clip", "other": "Dropbox" },
+    "rows": [
+      { "feature": "Account required", "clip": "Zero account on sender or receiver side", "other": "Account required (2 GB free quota)" },
+      { "feature": "Large file cap", "clip": "No server cap via Clip Beam P2P", "other": "2 GB total free storage / Transfer caps" },
+      { "feature": "Self-destructing shares", "clip": "Built-in expiry timers (1h–30d)", "other": "Link expiration locked to paid plans" },
+      { "feature": "Browser-side encryption", "clip": "AES-256-GCM before upload", "other": "Server-managed encryption keys" },
+      { "feature": "Live collaborative notepad & CLI", "clip": "Built-in Live Pad + curl CLI", "other": "Separate Paper product; no simple curl paste" }
+    ],
+    "whenOtherTitle": "When Dropbox is the better choice",
+    "whenOther": [
+      "You want automatic continuous desktop folder syncing across your own work machines.",
+      "You need long-term file versioning and team workspace administration."
+    ],
+    "crossLink": { "label": "Clip vs WeTransfer", "path": "/wetransfer-alternative" },
+    "faq": [
+      { "q": "Do my recipients get prompted to create an account on Clip?", "a": "Never. Recipients open the link or enter the 6-digit Beam PIN and download immediately." }
+    ]
   }
 }

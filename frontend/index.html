@@ -22,6 +22,14 @@
     <meta name="author" content="Clip" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <link rel="canonical" href="https://clip.foo.ng/" />
+    <link rel="alternate" hreflang="x-default" href="https://clip.foo.ng/" />
+    <link rel="alternate" hreflang="en" href="https://clip.foo.ng/" />
+    <link rel="alternate" hreflang="es" href="https://clip.foo.ng/es" />
+    <link rel="alternate" hreflang="pt" href="https://clip.foo.ng/pt" />
+    <link rel="alternate" hreflang="fr" href="https://clip.foo.ng/fr" />
+    <link rel="alternate" hreflang="de" href="https://clip.foo.ng/de" />
+    <link rel="alternate" hreflang="hi" href="https://clip.foo.ng/hi" />
+    <link rel="alternate" hreflang="id" href="https://clip.foo.ng/id" />
 
     <!-- Favicons & App Identity -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -68,7 +76,21 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" /></noscript>
 
-    <!-- JSON-LD Structured Data: Official Google Search WebSite (Site Name) -->
+    <!-- JSON-LD Structured Data: Official Google Search Organization & WebSite -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Clip",
+      "url": "https://clip.foo.ng/",
+      "logo": "https://clip.foo.ng/icon-512.png",
+      "sameAs": [
+        "https://github.com/WillyEverGreen/clip",
+        "https://www.youtube.com/@clipfoong",
+        "https://www.youtube.com/watch?v=J2LC1IaEDKg"
+      ]
+    }
+    </script>
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -80,7 +102,11 @@
         "Clip Text Sharing",
         "clip.foo.ng"
       ],
-      "url": "https://clip.foo.ng/"
+      "url": "https://clip.foo.ng/",
+      "sameAs": [
+        "https://github.com/WillyEverGreen/clip",
+        "https://www.youtube.com/@clipfoong"
+      ]
     }
     </script>
 
@@ -116,9 +142,11 @@
       <header style="max-width:800px;margin:2rem auto;padding:0 1rem;font-family:system-ui,-apple-system,sans-serif;color:#e2e8f0;line-height:1.6">
         <h1>Clip - Free File Sharing &amp; Text Sharing</h1>
         <p>Free file sharing and text sharing with no account. Share code, markdown, notes, and multi-file uploads with custom URLs and optional password encryption in your browser, send big files browser to browser with Clip Beam, and write together in a real-time live pad.</p>
-        <nav style="display:flex;gap:1rem;margin:1.5rem 0">
+        <nav style="display:flex;gap:1rem;flex-wrap:wrap;margin:1.5rem 0">
           <a href="/live" style="color:#38bdf8;text-decoration:none">Live Pad</a>
           <a href="/beam" style="color:#38bdf8;text-decoration:none">Clip Beam (P2P Transfer)</a>
+          <a href="/guides" style="color:#38bdf8;text-decoration:none">Guides</a>
+          <a href="/alternatives" style="color:#38bdf8;text-decoration:none">Compare</a>
           <a href="/about" style="color:#38bdf8;text-decoration:none">About &amp; Features</a>
         </nav>
       </header>
@@ -161,13 +189,32 @@
           </details>
         </section>
         <section style="margin-top:2rem">
-          <h2>Tool Comparisons &amp; Alternatives</h2>
+          <h2>Guides &amp; Comparisons</h2>
           <nav style="display:flex;gap:0.75rem;flex-wrap:wrap">
+            <a href="/guides/file-sharing-without-login" style="color:#38bdf8;text-decoration:none">Share Without Login</a>
+            <a href="/guides/send-large-files-free" style="color:#38bdf8;text-decoration:none">Send Large Files Free</a>
+            <a href="/guides/send-10gb-file-free" style="color:#38bdf8;text-decoration:none">Send 10 GB Free</a>
+            <a href="/guides/send-50gb-file-free" style="color:#38bdf8;text-decoration:none">Send 50 GB Free</a>
+            <a href="/guides/share-text-online" style="color:#38bdf8;text-decoration:none">Share Text Online</a>
             <a href="/snapdrop-alternative" style="color:#38bdf8;text-decoration:none">vs Snapdrop &amp; PairDrop</a>
             <a href="/wetransfer-alternative" style="color:#38bdf8;text-decoration:none">vs WeTransfer</a>
             <a href="/rentry-alternative" style="color:#38bdf8;text-decoration:none">vs Rentry</a>
             <a href="/pastebin-alternative" style="color:#38bdf8;text-decoration:none">vs Pastebin</a>
             <a href="/wormhole-alternative" style="color:#38bdf8;text-decoration:none">vs Wormhole</a>
+            <a href="/sendanywhere-alternative" style="color:#38bdf8;text-decoration:none">vs Send Anywhere</a>
+            <a href="/filemail-alternative" style="color:#38bdf8;text-decoration:none">vs Filemail</a>
+            <a href="/smash-alternative" style="color:#38bdf8;text-decoration:none">vs Smash</a>
+            <a href="/swisstransfer-alternative" style="color:#38bdf8;text-decoration:none">vs SwissTransfer</a>
+            <a href="/pixeldrain-alternative" style="color:#38bdf8;text-decoration:none">vs Pixeldrain</a>
+            <a href="/gofile-alternative" style="color:#38bdf8;text-decoration:none">vs GoFile</a>
+            <a href="/google-drive-alternative" style="color:#38bdf8;text-decoration:none">vs Google Drive</a>
+            <a href="/dropbox-alternative" style="color:#38bdf8;text-decoration:none">vs Dropbox</a>
+            <a href="/es" style="color:#38bdf8;text-decoration:none">Español</a>
+            <a href="/pt" style="color:#38bdf8;text-decoration:none">Português</a>
+            <a href="/fr" style="color:#38bdf8;text-decoration:none">Français</a>
+            <a href="/de" style="color:#38bdf8;text-decoration:none">Deutsch</a>
+            <a href="/hi" style="color:#38bdf8;text-decoration:none">हिन्दी</a>
+            <a href="/id" style="color:#38bdf8;text-decoration:none">Indonesia</a>
           </nav>
         </section>
       </main>

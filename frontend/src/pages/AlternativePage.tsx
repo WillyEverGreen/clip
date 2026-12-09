@@ -1,31 +1,13 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Plus } from 'lucide-react'
-import Logo from '../components/Logo'
+import { ArrowRight } from 'lucide-react'
+import { SeoNav, SeoFaq, SeoFooter } from '../components/SeoLayout'
 import { useSeo } from '../lib/useSeo'
 import ALTERNATIVES from '../lib/alternatives.json'
 import '../styles/landing.css'
 import '../styles/landing-sections.css'
 import '../styles/alternative.css'
 
-export type AlternativeKind = 'snapdrop' | 'wetransfer' | 'rentry' | 'pastebin' | 'wormhole'
-
-function Faq({ items }: { items: { q: string; a: string }[] }) {
-  const [open, setOpen] = useState<number | null>(0)
-  return (
-    <div className="sx-faq">
-      {items.map((f, i) => (
-        <div key={f.q} className={`sx-faq-item ${open === i ? 'is-open' : ''}`}>
-          <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-            {f.q}
-            <Plus size={18} />
-          </button>
-          <div className="sx-faq-body"><p>{f.a}</p></div>
-        </div>
-      ))}
-    </div>
-  )
-}
+export type AlternativeKind = keyof typeof ALTERNATIVES
 
 export default function AlternativePage({ kind }: { kind: AlternativeKind }) {
   const data = ALTERNATIVES[kind]
@@ -38,14 +20,7 @@ export default function AlternativePage({ kind }: { kind: AlternativeKind }) {
 
   return (
     <div className="alt-page">
-      <nav className="lp-nav" aria-label="Main">
-        <Link to="/about" className="lp-brand"><Logo size="sm" linkable={false} /></Link>
-        <Link to="/">App</Link>
-        <Link to="/beam">Beam</Link>
-        <Link to="/live">Live Pad</Link>
-        <Link to="/about">About</Link>
-        <Link to="/" className="lp-nav-cta">Open app</Link>
-      </nav>
+      <SeoNav />
 
       <header className="alt-hero">
         <span className="sx-eyebrow">{data.eyebrow}</span>
@@ -84,7 +59,7 @@ export default function AlternativePage({ kind }: { kind: AlternativeKind }) {
           </table>
         </div>
         <p className="alt-crosslink">
-          Also read <Link to={data.crossLink.path}>{data.crossLink.label}</Link>.
+          Also read <Link to={data.crossLink.path}>{data.crossLink.label}</Link> or browse <Link to="/alternatives">all 13 comparisons</Link>.
         </p>
       </section>
 
@@ -107,7 +82,7 @@ export default function AlternativePage({ kind }: { kind: AlternativeKind }) {
           <span className="sx-eyebrow">FAQ</span>
           <h2>Questions, <em>answered.</em></h2>
         </div>
-        <Faq items={data.faq} />
+        <SeoFaq items={data.faq} />
       </section>
 
       <section className="sx-cta">
@@ -120,19 +95,7 @@ export default function AlternativePage({ kind }: { kind: AlternativeKind }) {
         </div>
       </section>
 
-      <footer className="sx-footer">
-        <div>
-          <Link to="/about" className="lp-brand"><Logo size="sm" linkable={false} /></Link>
-          <span>Temporary text and file sharing.</span>
-        </div>
-        <nav aria-label="Footer">
-          <Link to="/">App</Link>
-          <Link to="/beam">Beam</Link>
-          <Link to="/about">About</Link>
-          <Link to="/snapdrop-alternative">vs Snapdrop</Link>
-          <Link to="/wetransfer-alternative">vs WeTransfer</Link>
-        </nav>
-      </footer>
+      <SeoFooter />
     </div>
   )
 }

@@ -9,6 +9,13 @@ const RESERVED = new Set([
   'favicon.ico', 'robots.txt', 'sitemap.xml',
   'raw', 'zip', 'r', 'z', 'f',
   'live', 'livepad', 'room', 'ws', 'new-slug', 'beam',
+  'guides', 'alternatives',
+  'es', 'pt', 'fr', 'de', 'hi', 'id',
+  'snapdrop-alternative', 'wetransfer-alternative', 'rentry-alternative',
+  'pastebin-alternative', 'wormhole-alternative', 'sendanywhere-alternative',
+  'filemail-alternative', 'smash-alternative', 'swisstransfer-alternative',
+  'pixeldrain-alternative', 'gofile-alternative', 'google-drive-alternative',
+  'dropbox-alternative',
 ])
 
 // ─── Auto-generators ──────────────────────────────────────────────────────────
