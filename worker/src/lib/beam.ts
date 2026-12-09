@@ -297,3 +297,35 @@ function send(peer: BeamPeer, msg: object): void {
     // Socket already closed; its close handler will clean up
   }
 }
+
+export interface TurnIceServer {
+  urls: string | string[]
+  username: string
+  credential: string
+}
+
+/** Validates a Metered app name (`myapp`) or host (`myapp.metered.live`) cleanly, preventing SSRF. */
+export function meteredHost(appOrHost: unknown): string | null {
+  if (typeof appOrHost !== 'string') return null
+  const clean = appOrHost.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '')
+  const app = clean.endsWith('.metered.live') ? clean.slice(0, -'.metered.live'.length) : clean
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(app)) return null
+  return `${app}.metered.live`
+}
+
+/** Normalises TURN credential entries from either Cloudflare (`{ iceServers }`) or Metered (`[...]`). */
+export function extractTurnRelays(raw: unknown): TurnIceServer[] {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) && 'iceServers' in raw
+    ? (raw as { iceServers?: unknown }).iceServers
+    : raw
+  const list = Array.isArray(source) ? source : source ? [source] : []
+  return list.filter((s): s is TurnIceServer =>
+    !!s &&
+    typeof s === 'object' &&
+    'urls' in s &&
+    (typeof (s as { urls: unknown }).urls === 'string' || Array.isArray((s as { urls: unknown }).urls)) &&
+    typeof (s as { username?: unknown }).username === 'string' &&
+    (s as { username: string }).username.length > 0 &&
+    typeof (s as { credential?: unknown }).credential === 'string' &&
+    (s as { credential: string }).credential.length > 0)
+}

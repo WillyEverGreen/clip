@@ -4,10 +4,10 @@
  */
 import assert from 'node:assert/strict'
 import {
-  BeamSignalRoom, generateBeamPin, cleanOffer, cleanName, uniqueName, BEAM_PIN_RE, BEAM_IDLE_MS, BEAM_MAX_MESSAGE_BYTES, BEAM_MAX_RECEIVERS,
+  BeamSignalRoom, generateBeamPin, cleanOffer, cleanName, uniqueName, meteredHost, extractTurnRelays, BEAM_PIN_RE, BEAM_IDLE_MS, BEAM_MAX_MESSAGE_BYTES, BEAM_MAX_RECEIVERS,
 } from '../worker/src/lib/beam.ts'
 import {
-  BeamLobbyRoom, LOBBY_MAX_MEMBERS, LOBBY_STALE_MS, LOBBY_INVITES_PER_MIN,
+  BeamLobbyRoom, lobbyGroupForIp, LOBBY_MAX_MEMBERS, LOBBY_STALE_MS, LOBBY_INVITES_PER_MIN,
 } from '../worker/src/lib/beamLobby.ts'
 import { createSHA256 } from '../frontend/node_modules/hash-wasm/dist/index.esm.js'
 import { createMemoryWriter, UnsupportedSizeError, MEMORY_LIMIT } from '../frontend/src/beam/diskWriter.ts'
@@ -718,6 +718,15 @@ test('names are cleaned and unique across everyone in the lobby', () => {
   assert.equal(new Set(names.map((n) => n.toLowerCase())).size, names.length)
 })
 
+test('lobbyGroupForIp groups IPv4 cleanly and expands compressed IPv6 /64 prefixes identically', () => {
+  assert.equal(lobbyGroupForIp('203.0.113.5'), '203.0.113.5')
+  assert.equal(lobbyGroupForIp('2409:40c2:641c:0:199f:7eea:f925:39b0'), '2409:40c2:641c:0')
+  assert.equal(lobbyGroupForIp('2409:40c2:641c::1'), '2409:40c2:641c:0')
+  assert.equal(lobbyGroupForIp('2409:40c2:641c:0000:abcd::42'), '2409:40c2:641c:0')
+  assert.equal(lobbyGroupForIp('2001:db8::1'), lobbyGroupForIp('2001:0db8:0000:0000:ffff::99'))
+  assert.notEqual(lobbyGroupForIp('2001:db8:0:1::1'), lobbyGroupForIp('2001:db8:0:2::1'))
+})
+
 test('invite reaches only the chosen receivers, with a cleaned offer and the sender name', () => {
   const { add, say } = lobby()
   const s = add('sender', 'Sunny')
@@ -994,6 +1003,36 @@ test('protocol guard: every channel message type is both sent and handled somewh
   for (const t of ['cancel_file', 'bye', 'ping', 'pong']) {
     assert.ok(new RegExp(`case\\s+'${t}'`).test(sender) && new RegExp(`case\\s+'${t}'`).test(receiver), `both sides should handle ${t}`)
   }
+})
+
+test('meteredHost validates app names and rejects arbitrary domains/paths (SSRF-safe)', () => {
+  assert.equal(meteredHost('clip'), 'clip.metered.live')
+  assert.equal(meteredHost('https://my-app.metered.live/'), 'my-app.metered.live')
+  assert.equal(meteredHost('evil.com/steal'), null)
+  assert.equal(meteredHost('evil.com#x.metered.live'), null)
+  assert.equal(meteredHost(''), null)
+  assert.equal(meteredHost(null), null)
+})
+
+test('extractTurnRelays parses both Cloudflare object/array and Metered array formats, filtering incomplete entries', () => {
+  assert.deepEqual(
+    extractTurnRelays({
+      iceServers: [
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:5349?transport=tcp'], username: 'u1', credential: 'c1' },
+      ],
+    }),
+    [{ urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:5349?transport=tcp'], username: 'u1', credential: 'c1' }],
+  )
+  assert.deepEqual(
+    extractTurnRelays([
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:global.relay.metered.ca:80', username: 'u2', credential: 'c2' },
+      { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: '', credential: 'c2' },
+    ]),
+    [{ urls: 'turn:global.relay.metered.ca:80', username: 'u2', credential: 'c2' }],
+  )
+  assert.deepEqual(extractTurnRelays(null), [])
 })
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`)

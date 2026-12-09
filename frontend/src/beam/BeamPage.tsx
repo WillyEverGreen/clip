@@ -51,20 +51,18 @@ export default function BeamPage() {
   })
 
   const beam = useBeam()
-  const { role, sender, receiver } = beam
+  const { role, sender, receiver, join: joinBeam } = beam
   const [searchParams, setSearchParams] = useSearchParams()
-  const autoJoined = useRef(false)
+  const urlPin = parsePin(searchParams.get('pin') ?? '')
+  const joinedPinRef = useRef<string | null>(null)
 
   // Opening a /beam?pin=123456 link (from the QR code) joins straight away
   useEffect(() => {
-    if (autoJoined.current) return
-    const pin = parsePin(searchParams.get('pin') ?? '')
-    if (pin) {
-      autoJoined.current = true
-      beam.join(pin)
-      setSearchParams({}, { replace: true })
-    }
-  }, [searchParams, beam, setSearchParams])
+    if (!urlPin || joinedPinRef.current === urlPin) return
+    joinedPinRef.current = urlPin
+    joinBeam(urlPin)
+    setSearchParams({}, { replace: true })
+  }, [urlPin, joinBeam, setSearchParams])
 
   // Closing the tab ends the connection, so ask first whenever something is in progress or paused
   const busy = role === 'sender'
@@ -99,7 +97,7 @@ export default function BeamPage() {
               <span className={`beam-chip-dot${live > 0 ? ' is-on' : ''}`} /> {live} connected
             </span>
           )}
-          {role === 'receiver' && receiver.senderName && (
+          {role === 'receiver' && receiver.senderName && receiver.phase !== 'error' && receiver.phase !== 'ended' && (
             <span className="beam-chip" data-testid="beam-chip">
               <span className={`beam-chip-dot${receiver.phase === 'connected' ? ' is-on' : ''}`} /> {receiver.phase === 'connected' ? 'Connected' : receiver.phase === 'interrupted' ? 'Reconnecting' : 'Connecting'}
             </span>

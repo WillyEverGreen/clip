@@ -8,25 +8,47 @@ const STUN_ONLY: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
   ],
+  iceCandidatePoolSize: 2,
 }
 
-let cachedConfig: { at: number; config: RTCConfiguration } | null = null
-const CONFIG_TTL_MS = 10 * 60_000
+let cachedConfig: { at: number; config: RTCConfiguration; turn: boolean } | null = null
+const TURN_CACHE_TTL_MS = 10 * 60_000
+const STUN_CACHE_TTL_MS = 30_000
+
+function hasTurnEntry(servers: RTCIceServer[]): boolean {
+  return servers.some((s) => {
+    const urls = Array.isArray(s.urls) ? s.urls : [s.urls]
+    return urls.some((u) => typeof u === 'string' && (u.startsWith('turn:') || u.startsWith('turns:')))
+  })
+}
+
+export function hasTurnRelayConfigured(): boolean {
+  return cachedConfig?.turn ?? false
+}
 
 /**
  * The ICE servers to use: STUN always, plus TURN relay credentials when the server has them (so two devices
- * behind strict NATs can still connect). Fetched with a short timeout and cached; any failure falls back to
- * STUN only, so connecting never waits on or breaks because of this.
+ * behind strict NATs or networks blocking mDNS can still connect). Fetched with a short timeout and cached;
+ * any failure falls back to STUN only, so connecting never waits on or breaks because of this.
  */
-export async function getRtcConfig(): Promise<RTCConfiguration> {
-  if (cachedConfig && Date.now() - cachedConfig.at < CONFIG_TTL_MS) return cachedConfig.config
+export async function getRtcConfig(forceRefresh = false): Promise<RTCConfiguration> {
+  if (!forceRefresh && cachedConfig) {
+    const ttl = cachedConfig.turn ? TURN_CACHE_TTL_MS : STUN_CACHE_TTL_MS
+    if (Date.now() - cachedConfig.at < ttl) return cachedConfig.config
+  }
   try {
     const res = await fetch(`${BASE}/api/beam/ice`, { signal: AbortSignal.timeout(3000), cache: 'no-store' })
     if (!res.ok) throw new Error(String(res.status))
-    const json = await res.json() as { iceServers?: RTCIceServer[] }
+    const json = await res.json() as { iceServers?: RTCIceServer[]; turn?: boolean }
     if (!Array.isArray(json.iceServers) || json.iceServers.length === 0) throw new Error('empty')
-    cachedConfig = { at: Date.now(), config: { iceServers: json.iceServers } }
+    const turn = json.turn === true || hasTurnEntry(json.iceServers)
+    cachedConfig = {
+      at: Date.now(),
+      config: { iceServers: json.iceServers, iceCandidatePoolSize: 2 },
+      turn,
+    }
     return cachedConfig.config
   } catch {
     return STUN_ONLY

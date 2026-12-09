@@ -219,3 +219,25 @@ function send(peer: BeamPeer, msg: object): void {
     // Socket already closed; its close handler will clean up
   }
 }
+
+/**
+ * Normalises a client IP into a lobby room key.
+ * IPv6 clients are grouped by their full /64 prefix (expanding `::` compression first so two addresses on
+ * the same household subnet never land in different rooms).
+ */
+export function lobbyGroupForIp(ip: string): string {
+  const trimmed = ip.trim().toLowerCase()
+  if (!trimmed.includes(':')) return trimmed
+  const clean = trimmed.split('%')[0] ?? trimmed
+  const parts = clean.split('::')
+  if (parts.length > 2) return clean
+  const left = parts[0] ? parts[0].split(':') : []
+  const right = parts.length === 2 && parts[1] ? parts[1].split(':') : []
+  const missing = 8 - (left.length + right.length)
+  if (parts.length === 2 && missing < 0) return clean
+  const full = parts.length === 2
+    ? [...left, ...new Array<string>(missing).fill('0'), ...right]
+    : left
+  if (full.length !== 8) return clean
+  return full.slice(0, 4).map((h) => (parseInt(h || '0', 16) || 0).toString(16)).join(':')
+}

@@ -830,6 +830,7 @@ await test('when the browsers cannot reach each other, both sides say the direct
   await joinWithPin(receiver.page, await startSending(sender.page, small))
   await waitPhase(receiver.page, 'error', 60_000)
   await receiver.page.getByText('Could not open a direct connection').waitFor()
+  if (await receiver.page.getByTestId('beam-chip').count()) throw new Error('Connecting chip stayed visible in error state')
   await waitLeg(sender.page, 0, 'error', 60_000)
   await sender.page.locator('.beam-leg').first().getByText('Could not open a direct connection').waitFor()
   // the sender can carry on: a working receiver still connects afterwards

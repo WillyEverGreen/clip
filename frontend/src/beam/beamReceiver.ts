@@ -20,7 +20,7 @@
 import { createSHA256, type IHasher } from 'hash-wasm'
 import { KeepAwake } from './keepAwake'
 import {
-  CONNECT_TIMEOUT_MS, HEARTBEAT_MS, HEARTBEAT_TIMEOUT_MS, PING_MS, WRITE_BATCH, getRtcConfig,
+  CONNECT_TIMEOUT_MS, HEARTBEAT_MS, HEARTBEAT_TIMEOUT_MS, PING_MS, WRITE_BATCH, getRtcConfig, hasTurnRelayConfigured,
   beamWsUrl, type ChannelMessage, type SignalData,
 } from './beamProtocol'
 import {
@@ -120,11 +120,16 @@ const CHECKPOINT_MIN_BYTES = 128 * 1024 * 1024
 const MAX_HISTORY = 200
 
 const MSG = {
-  connectFailed: 'Could not open a direct connection between the two devices. If you are on different networks, one of them may be behind a strict firewall or mobile carrier NAT. Try both devices on the same Wi-Fi.',
+  connectFailed: 'Could not open a direct connection between the two devices. A VPN, Wi-Fi client isolation, firewall, or mobile carrier NAT may be blocking peer-to-peer traffic.',
+  connectFailedNoTurn: 'Could not open a direct connection between the two devices (no relay fallback is enabled on this server). Disable any VPN, ensure both devices are on the same non-isolated Wi-Fi, or check firewall settings.',
   senderGone: 'The sender is no longer sharing.',
   serverGone: 'Lost the connection to Clip before the devices could pair. Try again.',
   corrupt: 'The received file did not match the original (SHA-256 mismatch), so it was discarded. Ask the sender to send it again.',
   lost: 'The connection to the sender was lost.',
+}
+
+function connectFailedMessage(): string {
+  return hasTurnRelayConfigured() ? MSG.connectFailed : MSG.connectFailedNoTurn
 }
 
 type ReceiverMessage =
@@ -205,12 +210,16 @@ export class BeamReceiver {
   private interruptedAt = 0
   private interrupting = false
   private ended = false
+  private initialIceFailures = 0
+  private signalQueue: Promise<void> = Promise.resolve()
 
   constructor(private readonly emit: (state: ReceiverState) => void) {}
 
   // ── Public actions ─────────────────────────────────────────────────────────
 
   join(pin: string, name: string): void {
+    this.initialIceFailures = 0
+    void getRtcConfig()
     this.update({ phase: 'connecting', pin, myName: name })
     this.startConnectTimer()
     this.openSocket()
@@ -341,6 +350,7 @@ export class BeamReceiver {
     this.resuming = true
     this.waitingForSender = false
     this.pendingCandidates = []
+    void getRtcConfig(true)
     this.startConnectTimer()
     this.openSocket()
   }
@@ -441,7 +451,7 @@ export class BeamReceiver {
   private failLostSender(message = MSG.senderGone): void {
     if (this.isFinished() || this.interrupting) return
     if (this.state.phase === 'connecting' && !this.hasConnected) {
-      this.fail(MSG.connectFailed)
+      this.fail(connectFailedMessage())
       return
     }
     this.discardAll('The sender stopped sharing.')
@@ -460,17 +470,33 @@ export class BeamReceiver {
     const pc = new RTCPeerConnection(await getRtcConfig())
     this.pc = pc
     pc.onicecandidate = (event) => {
-      if (event.candidate) this.sendSignal({ type: 'signal', data: { candidate: event.candidate.toJSON() } })
+      if (event.candidate && event.candidate.candidate) this.sendSignal({ type: 'signal', data: { candidate: event.candidate.toJSON() } })
     }
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) return
-      if (pc.connectionState === 'failed') this.connectionLost(this.state.phase === 'connecting' ? MSG.connectFailed : MSG.lost)
+      if (pc.connectionState !== 'failed') return
+      if (this.hasConnected || this.resuming) {
+        this.connectionLost(MSG.lost)
+      } else if (this.initialIceFailures === 0) {
+        // Let the sender's initial ICE restart try before giving up (bounded by startConnectTimer).
+        this.initialIceFailures += 1
+      } else {
+        this.fail(connectFailedMessage())
+      }
     }
     pc.ondatachannel = (event) => this.setupChannel(event.channel)
     return pc
   }
 
-  private async onSignal(data: SignalData): Promise<void> {
+  private onSignal(data: SignalData): Promise<void> {
+    this.signalQueue = this.signalQueue
+      .then(() => this.applySignal(data))
+      .catch(() => undefined)
+    return this.signalQueue
+  }
+
+  private async applySignal(data: SignalData): Promise<void> {
+    if (this.isFinished()) return
     if (data.sdp) {
       if (data.sdp.type === 'offer') {
         // An ICE restart repairs the path of the connection we already have; anything else starts a new one
@@ -480,7 +506,9 @@ export class BeamReceiver {
         this.pendingCandidates = []
         for (const c of queued) await pc.addIceCandidate(c).catch(() => undefined)
         await pc.setLocalDescription(await pc.createAnswer())
-        this.sendSignal({ type: 'signal', data: { sdp: pc.localDescription?.toJSON() } })
+        if (pc.localDescription) {
+          this.sendSignal({ type: 'signal', data: { sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } } })
+        }
       }
     } else if (data.candidate) {
       if (this.pc?.remoteDescription) await this.pc.addIceCandidate(data.candidate).catch(() => undefined)
@@ -1038,7 +1066,7 @@ export class BeamReceiver {
     this.connectTimer = setTimeout(() => {
       if (this.dc?.readyState === 'open' || this.waitingForSender || this.isFinished()) return
       if (this.hasConnected || this.resuming) this.interrupt(MSG.connectFailed)
-      else this.fail(MSG.connectFailed)
+      else this.fail(connectFailedMessage())
     }, CONNECT_TIMEOUT_MS)
   }
 

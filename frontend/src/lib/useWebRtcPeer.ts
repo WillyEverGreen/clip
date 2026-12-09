@@ -10,10 +10,15 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { FileItem } from './api'
 
+type RtcSignalPayload =
+  | { type: 'offer'; offer: RTCSessionDescriptionInit }
+  | { type: 'answer'; answer: RTCSessionDescriptionInit }
+  | { type: 'candidate'; candidate: RTCIceCandidateInit }
+
 interface UseWebRtcPeerOptions {
   myClientId: string | null
   activePeerIds: string[]
-  sendWsSignal: (targetId: string, payload: any) => void
+  sendWsSignal: (targetId: string, payload: RtcSignalPayload) => void
   onRemoteText: (text: string) => void
   onRemoteFileReceived: (file: FileItem, blob: Blob) => void
 }
@@ -39,6 +44,7 @@ export function useWebRtcPeer({
 
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map())
   const channelsRef = useRef<Map<string, RTCDataChannel>>(new Map())
+  const pendingCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map())
   const incomingFilesRef = useRef<Map<string, { meta: FileItem; chunks: Uint8Array[]; receivedBytes: number }>>(new Map())
 
   const updateP2PStatus = useCallback(() => {
@@ -116,10 +122,10 @@ export function useWebRtcPeer({
     pcsRef.current.set(remotePeerId, pc)
 
     pc.onicecandidate = (event) => {
-      if (event.candidate) {
+      if (event.candidate && event.candidate.candidate) {
         sendWsSignal(remotePeerId, {
           type: 'candidate',
-          candidate: event.candidate,
+          candidate: event.candidate.toJSON(),
         })
       }
     }
@@ -132,6 +138,7 @@ export function useWebRtcPeer({
       if (pc?.connectionState === 'disconnected' || pc?.connectionState === 'failed' || pc?.connectionState === 'closed') {
         pcsRef.current.delete(remotePeerId)
         channelsRef.current.delete(remotePeerId)
+        pendingCandidatesRef.current.delete(remotePeerId)
         updateP2PStatus()
       }
     }
@@ -139,31 +146,49 @@ export function useWebRtcPeer({
     return pc
   }, [sendWsSignal, setupDataChannel, updateP2PStatus])
 
+  const drainCandidates = useCallback(async (peerId: string, pc: RTCPeerConnection) => {
+    const queued = pendingCandidatesRef.current.get(peerId)
+    if (!queued?.length) return
+    pendingCandidatesRef.current.delete(peerId)
+    for (const candidate of queued) {
+      await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined)
+    }
+  }, [])
+
   // Handle incoming signaling message routed from WebSocket
-  const handleIncomingSignal = useCallback(async (senderId: string, payload: any) => {
-    if (!myClientId || !payload) return
+  const handleIncomingSignal = useCallback(async (senderId: string, rawPayload: unknown) => {
+    if (!myClientId || !rawPayload || typeof rawPayload !== 'object') return
+    const payload = rawPayload as Partial<RtcSignalPayload>
     const pc = getOrCreatePC(senderId)
 
     try {
-      if (payload.type === 'offer') {
+      if (payload.type === 'offer' && payload.offer) {
         await pc.setRemoteDescription(new RTCSessionDescription(payload.offer))
+        await drainCandidates(senderId, pc)
         const answer = await pc.createAnswer()
         await pc.setLocalDescription(answer)
-        sendWsSignal(senderId, {
-          type: 'answer',
-          answer,
-        })
-      } else if (payload.type === 'answer') {
+        if (pc.localDescription) {
+          sendWsSignal(senderId, {
+            type: 'answer',
+            answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
+          })
+        }
+      } else if (payload.type === 'answer' && payload.answer) {
         if (pc.signalingState === 'have-local-offer') {
           await pc.setRemoteDescription(new RTCSessionDescription(payload.answer))
+          await drainCandidates(senderId, pc)
         }
       } else if (payload.type === 'candidate' && payload.candidate) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(payload.candidate))
-        } catch { /* intentionally empty */ }
+        if (pc.remoteDescription) {
+          await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => undefined)
+        } else {
+          const list = pendingCandidatesRef.current.get(senderId) ?? []
+          list.push(payload.candidate)
+          pendingCandidatesRef.current.set(senderId, list)
+        }
       }
     } catch { /* intentionally empty */ }
-  }, [myClientId, getOrCreatePC, sendWsSignal])
+  }, [myClientId, getOrCreatePC, drainCandidates, sendWsSignal])
 
   // Connect to peers using lexicographical role assignment
   useEffect(() => {
@@ -198,6 +223,7 @@ export function useWebRtcPeer({
         pc.close()
         pcsRef.current.delete(peerId)
         channelsRef.current.delete(peerId)
+        pendingCandidatesRef.current.delete(peerId)
       }
     })
     updateP2PStatus()
@@ -207,11 +233,13 @@ export function useWebRtcPeer({
   useEffect(() => {
     const pcs = pcsRef.current
     const channels = channelsRef.current
+    const pending = pendingCandidatesRef.current
     return () => {
       channels.forEach(dc => dc.close())
       pcs.forEach(pc => pc.close())
       channels.clear()
       pcs.clear()
+      pending.clear()
     }
   }, [])
 

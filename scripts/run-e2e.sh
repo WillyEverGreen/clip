@@ -8,3 +8,4 @@ WS="${BASE:-ws://127.0.0.1:8787}"
 export API BASE="$WS"
 node scripts/e2e-site-api.mjs
 node scripts/e2e-live-ot.mjs
+node scripts/e2e-beam-signal.mjs

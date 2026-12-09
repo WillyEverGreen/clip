@@ -18,7 +18,7 @@
 import { createSHA256 } from 'hash-wasm'
 import {
   BUFFER_HIGH, BUFFER_LOW, CONNECT_TIMEOUT_MS, FLOW_WINDOW, HEARTBEAT_MS, HEARTBEAT_TIMEOUT_MS, MAX_CHUNK, PING_MS,
-  getRtcConfig, beamWsUrl, type ChannelMessage, type FileOffer, type SignalData,
+  getRtcConfig, hasTurnRelayConfigured, beamWsUrl, type ChannelMessage, type FileOffer, type SignalData,
 } from './beamProtocol'
 import { KeepAwake } from './keepAwake'
 import { SpeedTracker } from './speedTracker'
@@ -111,9 +111,14 @@ const ICE_RESTART_WAIT_MS = 10_000
 const IN_FLIGHT: TransferStatus[] = ['offered', 'transferring', 'verifying']
 
 const MSG = {
-  connectFailed: 'Could not open a direct connection to this device. It may be behind a strict firewall or mobile carrier NAT. Try both devices on the same Wi-Fi.',
-  corrupt: 'This device reported that the file did not match the original (SHA-256 mismatch). Send it again.',
+  connectFailed: 'Could not open a direct connection to this device. A VPN, Wi-Fi client isolation, firewall, or mobile carrier NAT may be blocking peer-to-peer traffic.',
+  connectFailedNoTurn: 'Could not open a direct connection to this device (no relay fallback is enabled on this server). Disable any VPN, ensure both devices are on the same non-isolated Wi-Fi, or check firewall settings.',
+  corrupt: 'This device reported that the file did not match the original (SHA-256 mismatch), so it was discarded. Send it again.',
   lost: 'Connection lost. Waiting for this device to reconnect.',
+}
+
+function connectFailedMessage(): string {
+  return hasTurnRelayConfigured() ? MSG.connectFailed : MSG.connectFailedNoTurn
 }
 
 interface FileEntry {
@@ -157,6 +162,8 @@ class Leg {
   private lastHeard = 0
   private gotHello = false
   private connectedOnce = false
+  private initialIceRetried = false
+  private signalQueue: Promise<void> = Promise.resolve()
   /** Bumped whenever this leg stops (pause, end, error) so a running send loop knows to leave */
   private epoch = 0
   private looping = false
@@ -187,14 +194,14 @@ class Leg {
   /** Starts the direct connection (the sender is always the one that offers). */
   async begin(): Promise<void> {
     this.connectTimer = setTimeout(() => {
-      if (!this.gotHello && !this.finished) this.fail(MSG.connectFailed)
+      if (!this.gotHello && !this.finished) this.fail(connectFailedMessage())
     }, CONNECT_TIMEOUT_MS)
     const config = await getRtcConfig()
     if (this.finished) return
     const pc = new RTCPeerConnection(config)
     this.pc = pc
     pc.onicecandidate = (e) => {
-      if (e.candidate) this.deps.signal(this.id, { candidate: e.candidate.toJSON() })
+      if (e.candidate && e.candidate.candidate) this.deps.signal(this.id, { candidate: e.candidate.toJSON() })
     }
     pc.onconnectionstatechange = () => {
       if (this.pc === pc) this.onConnectionState(pc)
@@ -202,7 +209,9 @@ class Leg {
     const dc = pc.createDataChannel('beam', { ordered: true })
     this.setupChannel(dc)
     await pc.setLocalDescription(await pc.createOffer())
-    this.deps.signal(this.id, { sdp: pc.localDescription?.toJSON() })
+    if (pc.localDescription) {
+      this.deps.signal(this.id, { sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } })
+    }
   }
 
   private setupChannel(dc: RTCDataChannel): void {
@@ -232,7 +241,14 @@ class Leg {
     }
   }
 
-  async onSignal(data: SignalData): Promise<void> {
+  onSignal(data: SignalData): Promise<void> {
+    this.signalQueue = this.signalQueue
+      .then(() => this.applySignal(data))
+      .catch(() => undefined)
+    return this.signalQueue
+  }
+
+  private async applySignal(data: SignalData): Promise<void> {
     const pc = this.pc
     if (!pc || this.finished) return
     if (data.sdp) {
@@ -256,17 +272,46 @@ class Leg {
       if (this.iceTimer) clearTimeout(this.iceTimer)
       this.iceTimer = null
     } else if (state === 'disconnected') {
-      if (this.iceTimer) clearTimeout(this.iceTimer)
-      this.iceTimer = setTimeout(() => void this.restartIce(), ICE_DISCONNECTED_WAIT_MS)
+      if (this.connectedOnce) {
+        if (this.iceTimer) clearTimeout(this.iceTimer)
+        this.iceTimer = setTimeout(() => void this.restartIce(), ICE_DISCONNECTED_WAIT_MS)
+      }
     } else if (state === 'failed') {
-      if (this.connectedOnce) void this.restartIce()
-      else this.fail(MSG.connectFailed)
+      if (this.connectedOnce) {
+        void this.restartIce()
+      } else if (!this.initialIceRetried) {
+        this.initialIceRetried = true
+        void this.restartInitialIce()
+      } else {
+        this.fail(connectFailedMessage())
+      }
     }
+  }
+
+  private async restartInitialIce(): Promise<void> {
+    const pc = this.pc
+    if (!pc || this.finished || this.connectedOnce) return
+    try {
+      const config = await getRtcConfig(true)
+      if (this.pc !== pc || this.finished || this.connectedOnce) return
+      try { pc.setConfiguration?.(config) } catch { /* ignore if unsupported */ }
+      pc.restartIce?.()
+      await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }))
+      if (pc.localDescription) {
+        this.deps.signal(this.id, { sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, restart: true })
+      }
+    } catch {
+      this.fail(connectFailedMessage())
+    }
+  }
+
+  private canRestartIce(): boolean {
+    return !this.finished && this.info.phase !== 'paused'
   }
 
   private async restartIce(): Promise<void> {
     const pc = this.pc
-    if (!pc || this.finished || this.info.phase === 'paused') return
+    if (!pc || !this.canRestartIce()) return
     if (pc.connectionState === 'connected') return
     if (this.iceRestarts >= MAX_ICE_RESTARTS) {
       this.lost(MSG.lost)
@@ -274,9 +319,14 @@ class Leg {
     }
     this.iceRestarts += 1
     try {
-      pc.restartIce()
+      const config = await getRtcConfig(true)
+      if (this.pc !== pc || !this.canRestartIce()) return
+      try { pc.setConfiguration?.(config) } catch { /* ignore if unsupported */ }
+      pc.restartIce?.()
       await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }))
-      this.deps.signal(this.id, { sdp: pc.localDescription?.toJSON(), restart: true })
+      if (pc.localDescription) {
+        this.deps.signal(this.id, { sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, restart: true })
+      }
     } catch {
       // Could not renegotiate (signalling is down too); the next check decides
     }
@@ -558,7 +608,7 @@ class Leg {
   gone(graceMs = 0): void {
     if (this.finished) return
     if (!this.gotHello) {
-      this.fail(MSG.connectFailed)
+      this.fail(connectFailedMessage())
       return
     }
     if (graceMs > 0 && this.dc?.readyState === 'open') setTimeout(() => this.lost(MSG.lost), graceMs)
@@ -569,7 +619,7 @@ class Leg {
   lost(message: string): void {
     if (this.finished || this.info.phase === 'paused') return
     if (!this.gotHello) {
-      this.fail(message === MSG.lost ? MSG.connectFailed : message)
+      this.fail(message === MSG.lost ? connectFailedMessage() : message)
       return
     }
     this.epoch += 1
@@ -730,6 +780,7 @@ export class BeamSender {
 
   /** Opens the room with the first files. More can be added with `addFiles` for as long as it stays open. */
   start(files: File[], name: string): void {
+    void getRtcConfig()
     this.addEntries(files)
     this.update({ phase: 'connecting', myName: name })
     window.addEventListener('online', this.onOnline)

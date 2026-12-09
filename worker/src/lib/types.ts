@@ -17,6 +17,8 @@ export interface Env {
   ADMIN_SECRET?: string     // set via wrangler.toml [vars] or secret
   TURN_KEY_ID?: string      // Cloudflare Realtime TURN key id (optional; enables the relay fallback)
   TURN_API_TOKEN?: string   // its API token: wrangler secret put TURN_API_TOKEN
+  METERED_APP?: string      // Metered.ca TURN app name or <app>.metered.live host (optional free fallback)
+  METERED_API_KEY?: string  // Metered.ca credential API key: wrangler secret put METERED_API_KEY
   // Large files (over 25 MB) go to a private S3-compatible bucket (Backblaze B2)
   B2_KEY_ID?: string        // bucket-scoped application key id: wrangler secret put B2_KEY_ID
   B2_APP_KEY?: string       // its secret: wrangler secret put B2_APP_KEY
