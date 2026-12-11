@@ -5,7 +5,7 @@ import { FileText, Upload, Link as LinkIcon, ArrowRight, Lock, Zap, AlertTriangl
 import DropZone from '../components/DropZone'
 import Logo from '../components/Logo'
 import {
-  BASE, createEntry, createEntryWithProgress, getEntry, updateEntryWithProgress,
+  BASE, createEntry, createEntryWithProgress, getEntry, updateEntryWithProgress, verifyEditCode,
   getUniqueLiveSlug, setLiveSecurity, seedLiveRoom, appendLiveText, getLiveState, uploadLiveFile, formatBytes, type ApiError,
 } from '../lib/api'
 import { encryptContent, computeAuthHash, generateSalt, encryptFile, isEncrypted } from '../lib/crypto'
@@ -48,6 +48,7 @@ export default function CreatePage() {
   const [targetKind,    setTargetKind]    = useState<'clip' | 'live'>(savedTarget?.kind ?? 'clip')
   const [targetSlug,    setTargetSlug]    = useState(savedTarget?.slug ?? '')
   const [targetEditCode, setTargetEditCode] = useState(savedTarget?.editCode ?? '')
+  const [targetRoomPass, setTargetRoomPass] = useState('')
   const [rememberTarget, setRememberTarget] = useState(Boolean(savedTarget))
   const [sendingToTarget, setSendingToTarget] = useState(false)
 
@@ -167,6 +168,7 @@ export default function CreatePage() {
     internal_error:      'Something went wrong on our side. Please try again.',
     unauthorized:        'You need the room password to do that.',
     wrong_edit_code:     'Wrong edit code for that URL.',
+    cannot_append_encrypted_text: 'That link is password-encrypted. Open its Edit page to update encrypted text.',
     room_storage_limit_exceeded: 'This LivePad is full (100 MB or 30 files). Remove a file to add another.',
   }
   // Anything not listed above still gets a readable message instead of a raw error code
@@ -211,17 +213,26 @@ export default function CreatePage() {
     setSendingToTarget(true)
     try {
       if (targetKind === 'live') {
+        const livePass = targetRoomPass.trim() || undefined
+        const existingLive = await getLiveState(cleanSlug).catch(() => null)
+        if (existingLive?.isProtected) {
+          const cached = sessionStorage.getItem('clip_live_pass_' + cleanSlug)
+          if (!livePass && !cached) {
+            setError('unauthorized')
+            return
+          }
+        }
         if (content.trim()) {
-          const existingLive = await getLiveState(cleanSlug).catch(() => null)
-          if (existingLive?.text?.trim()) {
-            await appendLiveText(cleanSlug, content.trim())
+          if (existingLive?.text?.trim() || existingLive?.isProtected) {
+            await appendLiveText(cleanSlug, content.trim(), livePass)
           } else {
             await seedLiveRoom(cleanSlug, content.trim())
           }
         }
         for (const f of files) {
-          await uploadLiveFile(cleanSlug, f, (pct) => setUploadProgress(pct))
+          await uploadLiveFile(cleanSlug, f, (pct) => setUploadProgress(pct), livePass)
         }
+        if (livePass) sessionStorage.setItem('clip_live_pass_' + cleanSlug, livePass)
         navigate(`/live/${cleanSlug}`)
         return
       }
@@ -231,7 +242,18 @@ export default function CreatePage() {
       const totalNewBytes = files.reduce((a, f) => a + f.size, 0)
 
       if (existing) {
-        const existingBytes = (existing.files ?? []).reduce((a, f) => a + (f.fileSize || 0), 0)
+        if (!(await verifyEditCode(cleanSlug, code))) {
+          setError('wrong_edit_code')
+          return
+        }
+        if (existing.content && isEncrypted(existing.content) && content.trim() && files.length === 0) {
+          setError('cannot_append_encrypted_text')
+          return
+        }
+        const liveBundlesBytes = (existing.bundles ?? [])
+          .filter((b) => b.expiresAt > Date.now())
+          .reduce((a, b) => a + b.files.reduce((s, f) => s + f.size, 0), 0)
+        const existingBytes = (existing.files ?? []).reduce((a, f) => a + (f.fileSize || 0), 0) + liveBundlesBytes
         if (existingBytes + totalNewBytes > MAX_TOTAL_BYTES) {
           setError('too_large')
           return
@@ -554,13 +576,22 @@ export default function CreatePage() {
                   onChange={(e) => setTargetSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                   style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
                 />
-                {targetKind === 'clip' && (
+                {targetKind === 'clip' ? (
                   <input
                     type="password"
                     className="input"
                     placeholder="Edit code (min 4)"
                     value={targetEditCode}
                     onChange={(e) => setTargetEditCode(e.target.value)}
+                    style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                  />
+                ) : (
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="Room password (if locked)"
+                    value={targetRoomPass}
+                    onChange={(e) => setTargetRoomPass(e.target.value)}
                     style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
                   />
                 )}

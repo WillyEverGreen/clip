@@ -683,6 +683,56 @@ await test('PWA Share Target sends multi-file share straight to Live Pad at phon
   }
 })
 
+await test('PWA Share Target enforces Live Pad password and prevents silent overwrite on encrypted Clips', async (page) => {
+  // 1. Create a password-locked Live Pad
+  await page.goto(UI + '/')
+  const lockedLive = 'pwalock-' + rand()
+  await page.getByRole('button', { name: 'Live Pad', exact: true }).click()
+  await page.getByPlaceholder('my-live-room').fill(lockedLive)
+  await page.getByText('Password protect room').click()
+  await page.getByPlaceholder(/Room password/).fill('roompass9')
+  await page.getByRole('button', { name: /Host LivePad/ }).click()
+  await page.waitForURL(new RegExp(`/live/${lockedLive}$`), { timeout: 15000 })
+
+  // 2. Share text into locked Live Pad in a fresh session (clear sessionStorage password first)
+  await page.evaluate(() => sessionStorage.clear())
+  await page.goto(UI + '/')
+  await waitForServiceWorker(page)
+  await submitShareTarget(page, { text: 'locked-live-appended' })
+  const b1 = page.getByTestId('share-target-banner')
+  await b1.waitFor({ timeout: 10000 })
+  await b1.getByLabel('Target type').selectOption('live')
+  await b1.getByPlaceholder('your-url-slug').fill(lockedLive)
+  await b1.getByRole('button', { name: new RegExp(`Send to /live/${lockedLive}`) }).click()
+  await expectText(page, 'You need the room password', 5000)
+
+  await b1.getByPlaceholder('Room password (if locked)').fill('roompass9')
+  await b1.getByRole('button', { name: new RegExp(`Send to /live/${lockedLive}`) }).click()
+  await page.waitForURL(new RegExp(`/live/${lockedLive}$`), { timeout: 15000 })
+  await expectText(page, 'locked-live-appended', 10000)
+
+  // 3. Create an encrypted Clip and verify text-only Share Target refuses silent drop cleanly
+  await page.goto(UI + '/')
+  const encClip = 'pwaenc-' + rand()
+  await page.locator('textarea').first().fill('secret-existing-note')
+  await page.getByPlaceholder('your-custom-slug').fill(encClip)
+  await page.getByPlaceholder('Secret edit code').fill('code1234')
+  await page.getByText('Encrypt paste').click()
+  await page.getByPlaceholder('View password...').fill('viewpw123')
+  await page.getByRole('button', { name: /Create (Clip|Link)/ }).click()
+  await waitForSlug(page, encClip)
+
+  await page.goto(UI + '/')
+  await submitShareTarget(page, { text: 'should-warn-not-drop' })
+  const b2 = page.getByTestId('share-target-banner')
+  await b2.waitFor({ timeout: 10000 })
+  await b2.getByLabel('Target type').selectOption('clip')
+  await b2.getByPlaceholder('your-url-slug').fill(encClip)
+  await b2.getByPlaceholder('Edit code (min 4)').fill('code1234')
+  await b2.getByRole('button', { name: new RegExp(`Send to /${encClip}`) }).click()
+  await expectText(page, 'password-encrypted', 5000)
+})
+
 await test('PWA Share Target banner can be dismissed to normal Create Link and cleans up on reload', async (page) => {
   await page.goto(UI + '/?shared=err')
   await expectText(page, 'Could not read shared item', 5000)
