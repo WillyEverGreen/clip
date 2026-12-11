@@ -346,7 +346,7 @@ await test('Full CRUD + CRLF normalization + multi-file + ETag 304 + Edit/Delete
 await test('Validation rejects reserved slugs, bad edit codes, empty payload, and expired entries', async () => {
   const env = makeEnv()
 
-  for (const reserved of ['beam', 'live', 'admin', 'guides', 'alternatives', 'es']) {
+  for (const reserved of ['beam', 'live', 'admin', 'guides', 'alternatives', 'es', 'share-target']) {
     const fd = new FormData()
     fd.append('slug', reserved)
     fd.append('content', 'hello')
@@ -713,6 +713,22 @@ await test('Frontend WebRTC & Beam stability guards remain intact', async () => 
   const beamPageSrc = fs.readFileSync(path.resolve('frontend/src/beam/BeamPage.tsx'), 'utf8')
   assert.ok(beamPageSrc.includes('joinedPinRef'), 'BeamPage must track joinedPinRef to avoid duplicate ?pin joins')
   assert.ok(!beamPageSrc.includes("state.kind !== 'done'"), 'BeamPage must allow top chip in error/ended state')
+})
+
+await test('PWA Web Share Target manifest, pass-through Service Worker, and _headers are valid', async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.resolve('frontend/public/manifest.json'), 'utf8'))
+  assert.equal(manifest.share_target?.action, '/share-target')
+  assert.equal(manifest.share_target?.method, 'POST')
+  assert.equal(manifest.share_target?.enctype, 'multipart/form-data')
+  assert.ok(Array.isArray(manifest.share_target?.params?.files) && manifest.share_target.params.files[0]?.name === 'files')
+
+  const swSrc = fs.readFileSync(path.resolve('frontend/public/sw.js'), 'utf8')
+  assert.ok(swSrc.includes("event.request.method !== 'POST'"), 'SW must pass through non-POST traffic')
+  assert.ok(swSrc.includes("pathname !== '/share-target'"), 'SW must only intercept /share-target')
+  assert.ok(swSrc.includes("Response.redirect('/?shared=1', 303)"), 'SW must redirect shared POST to /?shared=1')
+
+  const headersSrc = fs.readFileSync(path.resolve('frontend/public/_headers'), 'utf8')
+  assert.ok(headersSrc.includes('/sw.js') && headersSrc.includes('no-cache'), '_headers must disable caching for /sw.js')
 })
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`)

@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Clip - File Sharing & Text Sharing",
   "short_name": "Clip",
   "description": "Fast, free, zero-account file sharing, text sharing, and real-time live collaboration.",
@@ -23,5 +24,21 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": ["*/*"]
+        }
+      ]
+    }
+  }
 }

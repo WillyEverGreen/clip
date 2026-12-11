@@ -1,10 +1,15 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { FileText, Upload, Link as LinkIcon, ArrowRight, Lock, Zap, AlertTriangle, Check, File as FileIcon, X, Plus, Info, Radio, Play } from 'lucide-react'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
+import { FileText, Upload, Link as LinkIcon, ArrowRight, Lock, Zap, AlertTriangle, Check, File as FileIcon, X, Plus, Info, Radio, Play, Share2 } from 'lucide-react'
 
 import DropZone from '../components/DropZone'
-import { BASE, createEntry, createEntryWithProgress, getUniqueLiveSlug, setLiveSecurity, seedLiveRoom, uploadLiveFile, formatBytes, type ApiError } from '../lib/api'
-import { encryptContent, computeAuthHash, generateSalt, encryptFile } from '../lib/crypto'
+import Logo from '../components/Logo'
+import {
+  BASE, createEntry, createEntryWithProgress, getEntry, updateEntryWithProgress,
+  getUniqueLiveSlug, setLiveSecurity, seedLiveRoom, getLiveState, uploadLiveFile, formatBytes, type ApiError,
+} from '../lib/api'
+import { encryptContent, computeAuthHash, generateSalt, encryptFile, isEncrypted } from '../lib/crypto'
+import { consumePendingShare, getSavedShareTarget, saveShareTarget, clearSavedShareTarget } from '../lib/shareTarget'
 import { extractFilesFromDataTransfer } from '../lib/fileDrop'
 import { getMimeType } from '../lib/fileTypes'
 import { useSeo } from '../lib/useSeo'
@@ -17,6 +22,7 @@ const HOST = window.location.origin + '/'
 
 export default function CreatePage() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   useSeo({
     title: 'Clip - Free File Sharing & Text Sharing | Encrypted Pastebin',
@@ -37,12 +43,63 @@ export default function CreatePage() {
   const [error,         setError]         = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [toast,         setToast]         = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null)
+  const savedTarget = getSavedShareTarget()
+  const [showSharePrompt, setShowSharePrompt] = useState(false)
+  const [targetKind,    setTargetKind]    = useState<'clip' | 'live'>(savedTarget?.kind ?? 'clip')
+  const [targetSlug,    setTargetSlug]    = useState(savedTarget?.slug ?? '')
+  const [targetEditCode, setTargetEditCode] = useState(savedTarget?.editCode ?? '')
+  const [rememberTarget, setRememberTarget] = useState(Boolean(savedTarget))
+  const [sendingToTarget, setSendingToTarget] = useState(false)
 
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 3000)
     return () => clearTimeout(t)
   }, [toast])
+
+  // Receive files or text shared from Android/desktop PWA Web Share Target (/share-target)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const sharedFlag = params.get('shared')
+    const isShareRoute = location.pathname === '/share-target'
+    if (!sharedFlag && !isShareRoute) return
+
+    if (sharedFlag === 'err') {
+      setToast({ message: 'Could not read shared item. Pick or drop the file below.', type: 'error' })
+      navigate('/', { replace: true })
+      return
+    }
+
+    let cancelled = false
+    consumePendingShare().then((incoming) => {
+      if (cancelled || !incoming) {
+        if (!cancelled) navigate('/', { replace: true })
+        return
+      }
+      if (incoming.files.length > 0) {
+        setFiles((prev) => {
+          const deduped = incoming.files.filter(
+            (nf) => !prev.some((pf) => pf.name === nf.name && pf.size === nf.size),
+          )
+          return [...prev, ...deduped]
+        })
+        setMode('file')
+      }
+      if (incoming.text) {
+        setContent((prev) => (prev ? `${prev}\n\n${incoming.text}` : incoming.text))
+        if (incoming.files.length === 0) setMode('text')
+      }
+      setShowSharePrompt(true)
+      setToast({
+        message: incoming.files.length > 0
+          ? `Ready to share ${incoming.files.length} file(s)!`
+          : 'Shared text ready below!',
+        type: 'success',
+      })
+      navigate('/', { replace: true })
+    })
+    return () => { cancelled = true }
+  }, [location.pathname, location.search, navigate])
 
   // Clipboard paste listener: paste images or files anywhere (Ctrl+V / Cmd+V)
   useEffect(() => {
@@ -109,6 +166,7 @@ export default function CreatePage() {
     parse_error:         'Clip returned an unexpected response. Please try again.',
     internal_error:      'Something went wrong on our side. Please try again.',
     unauthorized:        'You need the room password to do that.',
+    wrong_edit_code:     'Wrong edit code for that URL.',
     room_storage_limit_exceeded: 'This LivePad is full (100 MB or 30 files). Remove a file to add another.',
   }
   // Anything not listed above still gets a readable message instead of a raw error code
@@ -121,6 +179,137 @@ export default function CreatePage() {
       return res.ok
     } catch {
       return false // the server checks again when the clip is created
+    }
+  }
+
+  async function handleSendToTarget() {
+    setError(null)
+    const cleanSlug = targetSlug.trim().toLowerCase()
+    if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(cleanSlug)) {
+      setError('slug_invalid')
+      return
+    }
+    if (files.length === 0 && !content.trim()) {
+      setError('no_content')
+      return
+    }
+    if (targetKind === 'clip' && (targetEditCode.trim().length < 4 || targetEditCode.trim().length > 128)) {
+      setError('missing_edit_code')
+      return
+    }
+
+    if (rememberTarget) {
+      saveShareTarget({
+        kind: targetKind,
+        slug: cleanSlug,
+        editCode: targetKind === 'clip' ? targetEditCode.trim() : undefined,
+      })
+    } else {
+      clearSavedShareTarget()
+    }
+
+    setSendingToTarget(true)
+    try {
+      if (targetKind === 'live') {
+        if (content.trim()) {
+          const existingLive = await getLiveState(cleanSlug).catch(() => null)
+          const mergedText = existingLive?.text?.trim()
+            ? `${existingLive.text}\n\n${content.trim()}`
+            : content.trim()
+          await seedLiveRoom(cleanSlug, mergedText)
+        }
+        for (const f of files) {
+          await uploadLiveFile(cleanSlug, f, (pct) => setUploadProgress(pct))
+        }
+        navigate(`/live/${cleanSlug}`)
+        return
+      }
+
+      const code = targetEditCode.trim()
+      const existing = await getEntry(cleanSlug).catch(() => null)
+      const totalNewBytes = files.reduce((a, f) => a + f.size, 0)
+
+      if (existing) {
+        const existingBytes = (existing.files ?? []).reduce((a, f) => a + (f.fileSize || 0), 0)
+        if (existingBytes + totalNewBytes > MAX_TOTAL_BYTES) {
+          setError('too_large')
+          return
+        }
+        const form = new FormData()
+        form.append('editCode', code)
+
+        if (content.trim() && (!existing.content || !isEncrypted(existing.content))) {
+          const merged = existing.content?.trim()
+            ? `${existing.content}\n\n${content.trim()}`
+            : content.trim()
+          form.append('content', merged)
+        }
+
+        const viaBucket = files.length > 0 && (
+          (existing.bundles?.length ?? 0) > 0 ||
+          needsFileBucket([...(existing.files ?? []).map((f) => ({ size: f.fileSize || 0 })), ...files])
+        )
+        let uploadedBundle: { slug: string; token: string } | null = null
+        if (viaBucket) {
+          setUploadProgress(0)
+          uploadedBundle = await uploadToFileBucket(files, (pct) => setUploadProgress(Math.round(pct)))
+          form.append('bundleId', uploadedBundle.slug)
+          form.append('bundleToken', uploadedBundle.token)
+        } else {
+          for (const f of files) form.append('files', f)
+        }
+
+        try {
+          setUploadProgress(0)
+          await updateEntryWithProgress(cleanSlug, form, (pct) => setUploadProgress(pct))
+          navigate(`/${cleanSlug}`)
+        } catch (err) {
+          if (uploadedBundle) void discardUpload(uploadedBundle.slug, uploadedBundle.token)
+          throw err
+        }
+        return
+      }
+
+      if (totalNewBytes > MAX_TOTAL_BYTES) {
+        setError('too_large')
+        return
+      }
+      const createForm = new FormData()
+      createForm.append('slug', cleanSlug)
+      createForm.append('editCode', code)
+      createForm.append('ttl', '21600')
+      if (content.trim()) createForm.append('content', content)
+
+      if (files.length > 0 && needsFileBucket(files)) {
+        setUploadProgress(0)
+        const up = await uploadToFileBucket(files, (pct) => setUploadProgress(Math.round(pct)))
+        createForm.append('type', 'file')
+        createForm.append('bundleId', up.slug)
+        createForm.append('bundleToken', up.token)
+        try {
+          const res = await createEntry(createForm)
+          navigate(`/${res.slug}`, { state: { editCode: code } })
+        } catch (err) {
+          void discardUpload(up.slug, up.token)
+          throw err
+        }
+      } else {
+        createForm.append('type', files.length > 0 ? 'file' : 'text')
+        for (const f of files) createForm.append('files', f)
+        setUploadProgress(0)
+        const res = await createEntryWithProgress(createForm, (pct) => setUploadProgress(pct))
+        navigate(`/${res.slug}`, { state: { editCode: code } })
+      }
+    } catch (err: unknown) {
+      if (err instanceof BigUploadError) {
+        setError(err.code)
+      } else {
+        const apiErr = err as ApiError
+        setError(apiErr?.error || 'network_error')
+      }
+    } finally {
+      setSendingToTarget(false)
+      setUploadProgress(null)
     }
   }
 
@@ -302,8 +491,10 @@ export default function CreatePage() {
 
         {/* ── Header & Main SEO Heading ─────────────────────────────────────── */}
         <header style={{ textAlign: 'center', marginBottom: '1rem', flexShrink: 0 }}>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 0.25rem 0', color: '#ffffff', letterSpacing: '-0.02em' }}>
-            Clip - Free File Sharing &amp; Text Sharing
+          <h1 style={{ fontSize: 'clamp(1.08rem, 3.5vw, 1.35rem)', fontWeight: 700, margin: '0 0 0.25rem 0', color: '#ffffff', letterSpacing: '-0.02em', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '0.38rem' }}>
+            <Logo size="sm" linkable={false} decorative style={{ height: '1.3em', width: 'auto', transform: 'translateY(0.11em)' }} />
+            <span style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>Clip </span>
+            <span>- Free File Sharing &amp; Text Sharing</span>
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
             Free, zero-account file and text sharing with client-side encryption, custom URLs, and real-time live sync.
@@ -312,6 +503,93 @@ export default function CreatePage() {
 
         {/* ── Card ───────────────────────────────────────────────────────── */}
         <form onSubmit={handleSubmit} className="card card-glow card-content create-card">
+
+          {/* Compact quick-target panel shown only when opened via device Share Sheet */}
+          {showSharePrompt && (
+            <div
+              data-testid="share-target-banner"
+              style={{
+                marginBottom: '0.85rem',
+                padding: '0.75rem',
+                background: '#0a0a0a',
+                border: '1px solid var(--border-active)',
+                borderRadius: '10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.55rem',
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>
+                  <Share2 size={14} /> Send shared item to your URL
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSharePrompt(false)}
+                  className="btn btn-ghost"
+                  aria-label="Dismiss quick share target"
+                  style={{ padding: '0.15rem 0.35rem', fontSize: '0.75rem', color: 'var(--text-dim)' }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  aria-label="Target type"
+                  className="input"
+                  value={targetKind}
+                  onChange={(e) => setTargetKind(e.target.value === 'live' ? 'live' : 'clip')}
+                  style={{ width: 'auto', minWidth: '115px', height: '36px', padding: '0 0.6rem', fontSize: '0.8rem', background: '#000000' }}
+                >
+                  <option value="clip">Clip (/slug)</option>
+                  <option value="live">Live Pad (/live)</option>
+                </select>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="your-url-slug"
+                  value={targetSlug}
+                  onChange={(e) => setTargetSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                />
+                {targetKind === 'clip' && (
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="Edit code (min 4)"
+                    value={targetEditCode}
+                    onChange={(e) => setTargetEditCode(e.target.value)}
+                    style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                  />
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none' }}>
+                  <input
+                    type="checkbox"
+                    checked={rememberTarget}
+                    onChange={(e) => setRememberTarget(e.target.checked)}
+                    style={{ accentColor: '#71717a', cursor: 'pointer' }}
+                  />
+                  Remember on this device
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSendToTarget}
+                  disabled={sendingToTarget || loading}
+                  className="btn btn-primary"
+                  style={{ height: '34px', padding: '0 0.9rem', fontSize: '0.8rem', gap: '0.35rem' }}
+                >
+                  {sendingToTarget ? (
+                    <><div className="spinner" /> Sending…</>
+                  ) : (
+                    <>Send to {targetKind === 'live' ? `/live/${targetSlug || '...'}` : `/${targetSlug || '...'}`} <ArrowRight size={14} /></>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Toggle */}
           <div className="toggle-pill" style={{ display:'flex', gap:'0.4rem', marginBottom:'1rem', padding:'0.25rem', background:'#000000', borderRadius:'10px', border:'1px solid var(--border)', flexShrink: 0 }}>
@@ -717,7 +995,7 @@ export default function CreatePage() {
               <button
                 type="submit"
                 className="btn btn-primary btn-submit"
-                disabled={loading}
+                disabled={loading || sendingToTarget}
                 style={{ padding:'0 1.5rem', fontSize:'0.9375rem', height:'42px', width: '100%', gap: '0.5rem' }}
               >
                 {loading ? (

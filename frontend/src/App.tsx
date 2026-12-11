@@ -97,6 +97,7 @@ export default function App() {
         <RouteFade>
         <Routes>
           <Route path="/"            element={<CreatePage />} />
+          <Route path="/share-target" element={<CreatePage />} />
           <Route path="/live"        element={<LivePage />} />
           <Route path="/live/:slug"  element={<LivePage />} />
           <Route path="/about"       element={<AboutPage />} />

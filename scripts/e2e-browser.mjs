@@ -542,6 +542,77 @@ await test('Escape closes the file preview', async (page) => {
   if (await page.evaluate(PREVIEW_OPEN)) throw new Error('Escape did not close the preview')
 })
 
+await test('PWA Share Target receives shared files via Service Worker and sends directly to a custom URL', async (page) => {
+  await page.goto(UI + '/')
+  const swReady = await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return false
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((r) => setTimeout(() => r(null), 5000)),
+    ])
+    return Boolean(reg)
+  })
+  if (!swReady) throw new Error('Service Worker failed to register/activate on localhost')
+
+  // Simulate Android/Chrome Web Share Target POST /share-target form submission
+  await page.evaluate(() => {
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = '/share-target'
+    form.enctype = 'multipart/form-data'
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.name = 'files'
+    form.appendChild(input)
+    document.body.appendChild(form)
+    form.id = 'sw-share-sim'
+  })
+  await page.locator('#sw-share-sim input[type=file]').setInputFiles(PNG_PATH)
+  await Promise.all([
+    page.waitForURL((u) => u.pathname === '/' && !u.searchParams.has('shared'), { timeout: 15000 }),
+    page.evaluate(() => document.getElementById('sw-share-sim').submit()),
+  ])
+
+  const banner = page.getByTestId('share-target-banner')
+  await banner.waitFor({ timeout: 10000 })
+  await expectText(page, 'photo.png', 5000)
+
+  const targetSlug = 'pwa-share-' + rand()
+  await banner.getByPlaceholder('your-url-slug').fill(targetSlug)
+  await banner.getByPlaceholder('Edit code (min 4)').fill('code1234')
+  await banner.getByRole('checkbox').check()
+  await banner.getByRole('button', { name: new RegExp(`Send to /${targetSlug}`) }).click()
+
+  await page.waitForURL(new RegExp(`/${targetSlug}$`), { timeout: 15000 })
+  await expectText(page, 'photo.png', 10000)
+
+  // Second share auto-loads the remembered URL & edit code and appends to the existing Clip
+  await page.goto(UI + '/')
+  await page.evaluate(() => {
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = '/share-target'
+    form.enctype = 'multipart/form-data'
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.name = 'text'
+    input.value = 'appended-from-mobile-share'
+    form.appendChild(input)
+    document.body.appendChild(form)
+    form.id = 'sw-share-sim-2'
+  })
+  await Promise.all([
+    page.waitForURL((u) => u.pathname === '/' && !u.searchParams.has('shared'), { timeout: 15000 }),
+    page.evaluate(() => document.getElementById('sw-share-sim-2').submit()),
+  ])
+  const banner2 = page.getByTestId('share-target-banner')
+  await banner2.waitFor({ timeout: 10000 })
+  await banner2.getByRole('button', { name: new RegExp(`Send to /${targetSlug}`) }).click()
+  await page.waitForURL(new RegExp(`/${targetSlug}$`), { timeout: 15000 })
+  await expectText(page, 'appended-from-mobile-share', 10000)
+  await expectText(page, 'photo.png', 10000)
+})
+
 if (process.env.ADMIN_KEY) {
   await test('admin panel opens with the admin key', async (page) => {
     await page.goto(UI + '/admin')
