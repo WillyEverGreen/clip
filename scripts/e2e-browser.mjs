@@ -557,14 +557,21 @@ async function waitForServiceWorker(page) {
   if (!swReady) throw new Error('Service Worker failed to register/activate on localhost')
 }
 
-async function submitShareTarget(page, { filePaths = [], text = '' }) {
-  await page.evaluate((sharedText) => {
+async function submitShareTarget(page, { filePaths = [], text = '', title = '' }) {
+  await page.evaluate(({ sharedText, sharedTitle }) => {
     document.getElementById('sw-share-sim')?.remove()
     const form = document.createElement('form')
     form.id = 'sw-share-sim'
     form.method = 'POST'
     form.action = '/share-target'
     form.enctype = 'multipart/form-data'
+    if (sharedTitle) {
+      const ti = document.createElement('input')
+      ti.type = 'text'
+      ti.name = 'title'
+      ti.value = sharedTitle
+      form.appendChild(ti)
+    }
     if (sharedText) {
       const t = document.createElement('input')
       t.type = 'text'
@@ -578,7 +585,7 @@ async function submitShareTarget(page, { filePaths = [], text = '' }) {
     f.multiple = true
     form.appendChild(f)
     document.body.appendChild(form)
-  }, text)
+  }, { sharedText: text, sharedTitle: title })
   if (filePaths.length > 0) {
     await page.locator('#sw-share-sim input[type=file]').setInputFiles(filePaths)
   }
@@ -754,6 +761,52 @@ await test('PWA Share Target banner can be dismissed to normal Create Link and c
   // Returning to / must not replay consumed share
   await page.goto(UI + '/')
   if ((await page.getByTestId('share-target-banner').count()) !== 0) throw new Error('consumed share reappeared on reload')
+})
+
+await test('PWA standalone app hides Ctrl+V tips, ignores duplicate filename title, and renders controls unclipped at 375px', async (page) => {
+  await page.addInitScript(() => {
+    const origMatchMedia = window.matchMedia.bind(window)
+    window.matchMedia = (q) => q === '(display-mode: standalone)'
+      ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }
+      : origMatchMedia(q)
+  })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(UI + '/')
+  await waitForServiceWorker(page)
+
+  // Standalone Text tab must omit Ctrl+V hint and SEO footer
+  const bodyText = await page.locator('body').innerText()
+  if (/Ctrl\+V/i.test(bodyText)) throw new Error('standalone app must hide Ctrl+V hint in Text tab')
+  if (/Quotes powered by/i.test(bodyText)) throw new Error('standalone app must hide footer SEO clutter')
+
+  // Simulate Android sharing photo.png with title="photo.png" (must NOT populate phantom Text note)
+  await submitShareTarget(page, { filePaths: [PNG_PATH], title: 'photo.png' })
+  const banner = page.getByTestId('share-target-banner')
+  await banner.waitFor({ timeout: 10000 })
+
+  const metrics = await page.evaluate(() => {
+    const sel = document.querySelector('select[aria-label="Target type"]')
+    const selRect = sel.getBoundingClientRect()
+    const cs = getComputedStyle(sel)
+    const tabHeights = Array.from(document.querySelectorAll('.toggle-btn')).map((b) => Math.round(b.getBoundingClientRect().height))
+    return {
+      body: document.body.innerText,
+      selectHeight: Math.round(selRect.height),
+      selectPadTop: parseFloat(cs.paddingTop),
+      selectPadBottom: parseFloat(cs.paddingBottom),
+      tabHeights,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    }
+  })
+  if (/Ctrl\+V/i.test(metrics.body)) throw new Error('standalone app must hide Ctrl+V hint in File tab')
+  if (/Your text from the Text tab/i.test(metrics.body)) throw new Error('duplicate file title polluted Text tab')
+  if (metrics.selectHeight < 40 || metrics.selectPadTop > 4 || metrics.selectPadBottom > 4) {
+    throw new Error(`select box cramped on mobile: ${JSON.stringify(metrics)}`)
+  }
+  if (Math.max(...metrics.tabHeights) - Math.min(...metrics.tabHeights) > 4) {
+    throw new Error(`toggle tab wrapped to 2 lines: ${JSON.stringify(metrics.tabHeights)}`)
+  }
+  if (metrics.overflow) throw new Error('standalone mobile view overflowed horizontally')
 })
 
 if (process.env.ADMIN_KEY) {

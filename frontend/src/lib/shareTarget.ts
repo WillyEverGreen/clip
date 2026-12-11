@@ -60,7 +60,17 @@ export async function consumePendingShare(): Promise<PendingShare | null> {
     const files = Array.isArray(record.files)
       ? record.files.filter((f): f is File => f instanceof File && Boolean(f.name))
       : []
-    const textParts = [record.title, record.text, record.url]
+    const fileNames = new Set(
+      files.flatMap((f) => {
+        const lower = f.name.trim().toLowerCase()
+        const stem = lower.replace(/\.[^.]+$/, '')
+        return stem && stem !== lower ? [lower, stem] : [lower]
+      }),
+    )
+    const cleanTitle = (files.length > 0 && record.title && fileNames.has(record.title.trim().toLowerCase()))
+      ? ''
+      : record.title
+    const textParts = [cleanTitle, record.text, record.url]
       .map((s) => (typeof s === 'string' ? s.trim() : ''))
       .filter(Boolean)
     const uniqueParts = textParts.filter((part, idx) => textParts.indexOf(part) === idx)

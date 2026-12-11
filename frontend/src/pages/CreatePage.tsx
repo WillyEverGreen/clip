@@ -51,6 +51,12 @@ export default function CreatePage() {
   const [targetRoomPass, setTargetRoomPass] = useState('')
   const [rememberTarget, setRememberTarget] = useState(Boolean(savedTarget))
   const [sendingToTarget, setSendingToTarget] = useState(false)
+  const [isStandaloneApp] = useState(() =>
+    typeof window !== 'undefined' && (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true
+    ),
+  )
 
   useEffect(() => {
     if (!toast) return
@@ -513,15 +519,17 @@ export default function CreatePage() {
         )}
 
         {/* ── Header & Main SEO Heading ─────────────────────────────────────── */}
-        <header style={{ textAlign: 'center', marginBottom: '1rem', flexShrink: 0 }}>
+        <header style={{ textAlign: 'center', marginBottom: isStandaloneApp ? '0.75rem' : '1rem', flexShrink: 0 }}>
           <h1 style={{ fontSize: 'clamp(1.08rem, 3.5vw, 1.35rem)', fontWeight: 700, margin: '0 0 0.25rem 0', color: '#ffffff', letterSpacing: '-0.02em', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '0.38rem' }}>
             <Logo size="sm" linkable={false} decorative style={{ height: '1.3em', width: 'auto', transform: 'translateY(0.11em)' }} />
             <span style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>Clip </span>
             <span>- Free File Sharing &amp; Text Sharing</span>
           </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
-            Free, zero-account file and text sharing with client-side encryption, custom URLs, and real-time live sync.
-          </p>
+          {!isStandaloneApp && (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
+              Free, zero-account file and text sharing with client-side encryption, custom URLs, and real-time live sync.
+            </p>
+          )}
         </header>
 
         {/* ── Card ───────────────────────────────────────────────────────── */}
@@ -539,12 +547,12 @@ export default function CreatePage() {
                 borderRadius: '10px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.55rem',
+                gap: '0.6rem',
                 flexShrink: 0,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem', fontWeight: 600, color: '#ffffff' }}>
                   <Share2 size={14} /> Send shared item to your URL
                 </span>
                 <button
@@ -557,13 +565,13 @@ export default function CreatePage() {
                   <X size={14} />
                 </button>
               </div>
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <select
                   aria-label="Target type"
                   className="input"
                   value={targetKind}
                   onChange={(e) => setTargetKind(e.target.value === 'live' ? 'live' : 'clip')}
-                  style={{ width: 'auto', minWidth: '115px', height: '36px', padding: '0 0.6rem', fontSize: '0.8rem', background: '#000000' }}
+                  style={{ width: 'auto', minWidth: '132px', height: '42px', padding: '0 0.75rem', fontSize: '0.84rem', background: '#000000' }}
                 >
                   <option value="clip">Clip (/slug)</option>
                   <option value="live">Live Pad (/live)</option>
@@ -574,7 +582,7 @@ export default function CreatePage() {
                   placeholder="your-url-slug"
                   value={targetSlug}
                   onChange={(e) => setTargetSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                  style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                  style={{ flex: '1 1 135px', height: '42px', padding: '0 0.75rem', fontSize: '0.85rem', background: '#000000' }}
                 />
                 {targetKind === 'clip' ? (
                   <input
@@ -583,7 +591,7 @@ export default function CreatePage() {
                     placeholder="Edit code (min 4)"
                     value={targetEditCode}
                     onChange={(e) => setTargetEditCode(e.target.value)}
-                    style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                    style={{ flex: '1 1 160px', height: '42px', padding: '0 0.75rem', fontSize: '0.85rem', background: '#000000' }}
                   />
                 ) : (
                   <input
@@ -592,12 +600,12 @@ export default function CreatePage() {
                     placeholder="Room password (if locked)"
                     value={targetRoomPass}
                     onChange={(e) => setTargetRoomPass(e.target.value)}
-                    style={{ flex: 1, minWidth: '120px', height: '36px', padding: '0 0.65rem', fontSize: '0.82rem', background: '#000000' }}
+                    style={{ flex: '1 1 160px', height: '42px', padding: '0 0.75rem', fontSize: '0.85rem', background: '#000000' }}
                   />
                 )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none' }}>
                   <input
                     type="checkbox"
                     checked={rememberTarget}
@@ -611,7 +619,7 @@ export default function CreatePage() {
                   onClick={handleSendToTarget}
                   disabled={sendingToTarget || loading}
                   className="btn btn-primary"
-                  style={{ height: '34px', padding: '0 0.9rem', fontSize: '0.8rem', gap: '0.35rem' }}
+                  style={{ height: '38px', padding: '0 1rem', fontSize: '0.84rem', gap: '0.35rem', marginLeft: 'auto' }}
                 >
                   {sendingToTarget ? (
                     <><div className="spinner" /> Sending…</>
@@ -627,64 +635,68 @@ export default function CreatePage() {
           <div className="toggle-pill" style={{ display:'flex', gap:'0.4rem', marginBottom:'1rem', padding:'0.25rem', background:'#000000', borderRadius:'10px', border:'1px solid var(--border)', flexShrink: 0 }}>
             <button
               type="button"
+              className="toggle-btn"
               onClick={() => setMode('text')}
               style={{
                 flex:1, padding:'0.55rem', borderRadius:'8px', cursor:'pointer',
                 fontFamily:'var(--font)', fontSize:'0.875rem', fontWeight:600,
-                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.5rem',
-                transition:'all 150ms ease',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.4rem',
+                whiteSpace:'nowrap', transition:'all 150ms ease',
                 background: mode === 'text' ? '#52525b' : 'transparent',
                 color: mode === 'text' ? '#ffffff' : 'var(--text-muted)',
                 border: mode === 'text' ? '1px solid #71717a' : '1px solid transparent',
               }}
             >
-              <FileText size={16} /> Text
+              <FileText size={15} /> Text
             </button>
             <button
               type="button"
+              className="toggle-btn"
               onClick={() => setMode('file')}
               style={{
                 flex:1, padding:'0.55rem', borderRadius:'8px', cursor:'pointer',
                 fontFamily:'var(--font)', fontSize:'0.875rem', fontWeight:600,
-                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.5rem',
-                transition:'all 150ms ease',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.4rem',
+                whiteSpace:'nowrap', transition:'all 150ms ease',
                 background: mode === 'file' ? '#52525b' : 'transparent',
                 color: mode === 'file' ? '#ffffff' : 'var(--text-muted)',
                 border: mode === 'file' ? '1px solid #71717a' : '1px solid transparent',
               }}
             >
-              <Upload size={16} /> File
+              <Upload size={15} /> File
             </button>
             <button
               type="button"
+              className="toggle-btn"
               onClick={() => setMode('live')}
               style={{
                 flex:1, padding:'0.55rem', borderRadius:'8px', cursor:'pointer',
                 fontFamily:'var(--font)', fontSize:'0.875rem', fontWeight:600,
-                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.5rem',
-                transition:'all 150ms ease',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.4rem',
+                whiteSpace:'nowrap', transition:'all 150ms ease',
                 background: mode === 'live' ? '#52525b' : 'transparent',
                 color: mode === 'live' ? '#ffffff' : 'var(--text-muted)',
                 border: mode === 'live' ? '1px solid #71717a' : '1px solid transparent',
               }}
             >
-              <Zap size={16} /> Live Pad
+              <Zap size={15} /> Live Pad
             </button>
             <button
               type="button"
+              className="toggle-btn"
               onClick={() => navigate('/beam')}
               title="Send big files straight to another browser"
               style={{
                 flex:1, padding:'0.55rem', borderRadius:'8px', cursor:'pointer',
                 fontFamily:'var(--font)', fontSize:'0.875rem', fontWeight:600,
-                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.5rem',
-                transition:'all 150ms ease',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:'0.4rem',
+                whiteSpace:'nowrap', transition:'all 150ms ease',
                 background: 'transparent',
                 color: 'var(--text-muted)',
                 border: '1px solid transparent',
               }}
             >
-              <Radio size={16} /> Beam
+              <Radio size={15} /> Beam
             </button>
           </div>
 
@@ -704,7 +716,11 @@ export default function CreatePage() {
                 />
                 <p style={{ fontSize: '0.785rem', color: 'var(--text-dim)', marginTop: '0.4rem', marginBottom: 0, flexShrink: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <FileText size={13} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-                  <span>Markdown, code blocks and math are supported. Press Ctrl+V anywhere to paste screenshots or files.</span>
+                  <span>
+                    {isStandaloneApp
+                      ? 'Markdown, code blocks and math are supported.'
+                      : 'Markdown, code blocks and math are supported. Press Ctrl+V anywhere to paste screenshots or files.'}
+                  </span>
                 </p>
               </div>
             )}
@@ -730,9 +746,11 @@ export default function CreatePage() {
                       {`Files are deleted ${FILE_LIFETIME_HOURS} hours after upload, whatever the expiration setting.`}
                     </span>
                   </p>
-                  <p style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', margin: 0, paddingLeft: '1.15rem' }}>
-                    <span>Tip: Press Ctrl+V anywhere on the page to paste screenshots or files directly.</span>
-                  </p>
+                  {!isStandaloneApp && (
+                    <p style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', margin: 0, paddingLeft: '1.15rem' }}>
+                      <span>Tip: Press Ctrl+V anywhere on the page to paste screenshots or files directly.</span>
+                    </p>
+                  )}
                   {content.trim() && (
                     <p style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', margin: 0, paddingLeft: '1.15rem', color: 'var(--text-dim)' }}>
                       <FileText size={13} style={{ flexShrink: 0 }} />
@@ -1049,55 +1067,59 @@ export default function CreatePage() {
           )}
         </form>
 
-        {/* ── Semantic SEO Feature Highlights (Crawlable) ──────────────────── */}
-        <aside
-          aria-label="Features and capabilities"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1.25rem',
-            marginTop: '1rem',
-            marginBottom: '0.75rem',
-            fontSize: '0.75rem',
-            color: 'var(--text-dim)',
-            flexShrink: 0,
-            flexWrap: 'wrap',
-            padding: '0 0.5rem',
-          }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Zap size={13} style={{ color: 'var(--text-muted)' }} /> Real-Time Live Sync
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Lock size={13} style={{ color: 'var(--text-muted)' }} /> AES-256 Client-Side Encryption
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Upload size={13} style={{ color: 'var(--text-muted)' }} /> Multi-File Uploads
-          </span>
-          <Link to="/beam" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            <Radio size={13} /> Bigger files? Clip Beam
-          </Link>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <LinkIcon size={13} style={{ color: 'var(--text-muted)' }} /> Custom Slugs &amp; CLI Access
-          </span>
-          <Link to="/about#film" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            <Play size={13} /> Watch the film
-          </Link>
-          <Link to="/about" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            <Info size={13} /> About Clip
-          </Link>
-        </aside>
-        <footer style={{ textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-dim)', paddingBottom: '0.5rem', flexShrink: 0 }}>
-          Quotes powered by{' '}
-          <a href="https://github.com/Chronos778/quotes_api" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)' }}>
-            Quotes API
-          </a>
-          {' · '}
-          <Link to="/guides" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Guides</Link>
-          {' · '}
-          <Link to="/alternatives" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Compare</Link>
-        </footer>
+        {!isStandaloneApp && (
+          <>
+            {/* ── Semantic SEO Feature Highlights (Crawlable) ──────────────────── */}
+            <aside
+              aria-label="Features and capabilities"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '1.25rem',
+                marginTop: '1rem',
+                marginBottom: '0.75rem',
+                fontSize: '0.75rem',
+                color: 'var(--text-dim)',
+                flexShrink: 0,
+                flexWrap: 'wrap',
+                padding: '0 0.5rem',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Zap size={13} style={{ color: 'var(--text-muted)' }} /> Real-Time Live Sync
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Lock size={13} style={{ color: 'var(--text-muted)' }} /> AES-256 Client-Side Encryption
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Upload size={13} style={{ color: 'var(--text-muted)' }} /> Multi-File Uploads
+              </span>
+              <Link to="/beam" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
+                <Radio size={13} /> Bigger files? Clip Beam
+              </Link>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <LinkIcon size={13} style={{ color: 'var(--text-muted)' }} /> Custom Slugs &amp; CLI Access
+              </span>
+              <Link to="/about#film" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
+                <Play size={13} /> Watch the film
+              </Link>
+              <Link to="/about" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
+                <Info size={13} /> About Clip
+              </Link>
+            </aside>
+            <footer style={{ textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-dim)', paddingBottom: '0.5rem', flexShrink: 0 }}>
+              Quotes powered by{' '}
+              <a href="https://github.com/Chronos778/quotes_api" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)' }}>
+                Quotes API
+              </a>
+              {' · '}
+              <Link to="/guides" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Guides</Link>
+              {' · '}
+              <Link to="/alternatives" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Compare</Link>
+            </footer>
+          </>
+        )}
       </main>
     </div>
   )

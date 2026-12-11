@@ -148,16 +148,25 @@
   }
   .input, select.input {
     font-size: 16px !important; /* Prevents iOS Safari auto-zoom on input focus */
-    padding: 0.65rem 0.85rem !important;
+    padding: 0.55rem 0.75rem !important;
     border: 1px solid #1f1f23 !important;
+  }
+  select.input {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    min-height: 42px;
+    line-height: normal;
   }
   .toggle-pill {
     padding: 0.2rem !important;
+    gap: 0.2rem !important;
     border: 1px solid #1f1f23 !important;
   }
   .toggle-btn {
-    padding: 0.55rem 0.5rem !important;
-    font-size: 0.8125rem !important;
+    padding: 0.5rem 0.25rem !important;
+    font-size: 0.78rem !important;
+    gap: 0.25rem !important;
+    white-space: nowrap !important;
   }
 }
 
