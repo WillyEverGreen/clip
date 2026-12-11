@@ -729,6 +729,10 @@ await test('PWA Web Share Target manifest, pass-through Service Worker, and _hea
 
   const headersSrc = fs.readFileSync(path.resolve('frontend/public/_headers'), 'utf8')
   assert.ok(headersSrc.includes('/sw.js') && headersSrc.includes('no-cache'), '_headers must disable caching for /sw.js')
+
+  const indexHtml = fs.readFileSync(path.resolve('frontend/index.html'), 'utf8')
+  assert.ok(indexHtml.includes('<div id="boot" aria-hidden="true"><div><svg '), 'boot splash must render inline Clip SVG logo')
+  assert.ok(!indexHtml.includes('<b>Clip</b>'), 'boot splash must not fall back to plain text Clip')
 })
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`)
