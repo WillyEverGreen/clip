@@ -278,6 +278,18 @@ export async function seedLiveRoom(
   if (!res.ok) throw await res.json().catch(() => ({ error: 'seed_failed' }))
 }
 
+export async function appendLiveText(slug: string, text: string, password?: string): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const pass = password ?? (typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null)
+  if (pass) headers['x-password'] = pass
+  const res = await fetch(`${BASE}/api/live/${slug}/append`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ text }),
+  })
+  if (!res.ok) throw await res.json().catch(() => ({ error: 'append_failed' }))
+}
+
 export async function getLiveState(slug: string): Promise<LiveStateResponse> {
   const res = await fetch(`${BASE}/api/live/${slug}?_t=${Date.now()}`, {
     cache: 'no-store',

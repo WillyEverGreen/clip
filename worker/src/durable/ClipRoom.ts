@@ -515,6 +515,26 @@ export class ClipRoom extends DurableObject<Env> {
       }
     }
 
+    // ── POST /room/:slug/append — append text (e.g. mobile share) ──────────
+    if (request.method === 'POST' && url.pathname.endsWith('/append')) {
+      try {
+        const body = await request.json() as { text?: string }
+        const raw = typeof body?.text === 'string' ? body.text.trim() : ''
+        if (!raw) return new Response(JSON.stringify({ error: 'empty_text' }), { status: 400 })
+        const inserted = this.currentText.trim() ? `\n\n${raw}` : raw
+        const pos = this.currentText.length
+        const res = this.doc.submit({ s: pos, e: pos, x: inserted }, this.doc.version)
+        if (!res.ok) return new Response(JSON.stringify({ error: 'text_too_large' }), { status: 400 })
+        await this.persistLiveState()
+        this.broadcastResync()
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      } catch {
+        return new Response(JSON.stringify({ error: 'append_failed' }), { status: 400 })
+      }
+    }
+
     // ── POST /room/:slug/live-file — file added to Live Pad ────────────────
     if (request.method === 'POST' && url.pathname.endsWith('/live-file')) {
       try {

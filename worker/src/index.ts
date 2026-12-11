@@ -374,6 +374,28 @@ app.post('/api/live/:slug/seed', async (c) => {
   return c.json(data, res.status as ContentfulStatusCode)
 })
 
+// Append shared text into an existing Live Pad (auth-protected if room is locked)
+app.post('/api/live/:slug/append', async (c) => {
+  if (!c.env.CLIP_DO) return c.json({ error: 'live_unavailable' }, 503)
+  const slug = c.req.param('slug') ?? ''
+  if (!slug) return c.json({ error: 'not_found' }, 404)
+
+  const authCheck = await verifyLiveRoomAuth(c, slug)
+  if (!authCheck.authorized) {
+    return c.json({ error: 'unauthorized', message: 'Password required to modify this private room.' }, 401)
+  }
+
+  const body = await c.req.json().catch(() => ({}))
+  const obj = c.env.CLIP_DO.get(c.env.CLIP_DO.idFromName(slug))
+  const res = await obj.fetch(`https://clip-do/room/${slug}/append`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json()
+  return c.json(data, res.status as ContentfulStatusCode)
+})
+
 // Upload a live file/image
 app.post('/api/live/:slug/upload', async (c) => {
   if (!c.env.CLIP_DO) return c.json({ error: 'live_unavailable' }, 503)

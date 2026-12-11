@@ -715,20 +715,28 @@ await test('Frontend WebRTC & Beam stability guards remain intact', async () => 
   assert.ok(!beamPageSrc.includes("state.kind !== 'done'"), 'BeamPage must allow top chip in error/ended state')
 })
 
-await test('PWA Web Share Target manifest, pass-through Service Worker, and _headers are valid', async () => {
+await test('PWA Web Share Target manifest, icons, pass-through Service Worker, and _headers are valid', async () => {
   const manifest = JSON.parse(fs.readFileSync(path.resolve('frontend/public/manifest.json'), 'utf8'))
   assert.equal(manifest.share_target?.action, '/share-target')
   assert.equal(manifest.share_target?.method, 'POST')
   assert.equal(manifest.share_target?.enctype, 'multipart/form-data')
   assert.ok(Array.isArray(manifest.share_target?.params?.files) && manifest.share_target.params.files[0]?.name === 'files')
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2)
+  for (const icon of manifest.icons) {
+    assert.ok(fs.existsSync(path.resolve('frontend/public', icon.src.replace(/^\//, ''))), `manifest icon missing: ${icon.src}`)
+  }
 
   const swSrc = fs.readFileSync(path.resolve('frontend/public/sw.js'), 'utf8')
   assert.ok(swSrc.includes("event.request.method !== 'POST'"), 'SW must pass through non-POST traffic')
   assert.ok(swSrc.includes("pathname !== '/share-target'"), 'SW must only intercept /share-target')
   assert.ok(swSrc.includes("Response.redirect('/?shared=1', 303)"), 'SW must redirect shared POST to /?shared=1')
+  assert.ok(swSrc.includes("Response.redirect('/?shared=err', 303)"), 'SW must redirect share errors cleanly')
 
   const headersSrc = fs.readFileSync(path.resolve('frontend/public/_headers'), 'utf8')
   assert.ok(headersSrc.includes('/sw.js') && headersSrc.includes('no-cache'), '_headers must disable caching for /sw.js')
+
+  const appSrc = fs.readFileSync(path.resolve('frontend/src/App.tsx'), 'utf8')
+  assert.ok(appSrc.includes('path="/share-target"'), 'App router must define fallback /share-target route')
 
   const indexHtml = fs.readFileSync(path.resolve('frontend/index.html'), 'utf8')
   assert.ok(indexHtml.includes('<div id="boot" aria-hidden="true"><div><svg '), 'boot splash must render inline Clip SVG logo')

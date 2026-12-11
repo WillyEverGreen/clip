@@ -6,7 +6,7 @@ import DropZone from '../components/DropZone'
 import Logo from '../components/Logo'
 import {
   BASE, createEntry, createEntryWithProgress, getEntry, updateEntryWithProgress,
-  getUniqueLiveSlug, setLiveSecurity, seedLiveRoom, getLiveState, uploadLiveFile, formatBytes, type ApiError,
+  getUniqueLiveSlug, setLiveSecurity, seedLiveRoom, appendLiveText, getLiveState, uploadLiveFile, formatBytes, type ApiError,
 } from '../lib/api'
 import { encryptContent, computeAuthHash, generateSalt, encryptFile, isEncrypted } from '../lib/crypto'
 import { consumePendingShare, getSavedShareTarget, saveShareTarget, clearSavedShareTarget } from '../lib/shareTarget'
@@ -213,10 +213,11 @@ export default function CreatePage() {
       if (targetKind === 'live') {
         if (content.trim()) {
           const existingLive = await getLiveState(cleanSlug).catch(() => null)
-          const mergedText = existingLive?.text?.trim()
-            ? `${existingLive.text}\n\n${content.trim()}`
-            : content.trim()
-          await seedLiveRoom(cleanSlug, mergedText)
+          if (existingLive?.text?.trim()) {
+            await appendLiveText(cleanSlug, content.trim())
+          } else {
+            await seedLiveRoom(cleanSlug, content.trim())
+          }
         }
         for (const f of files) {
           await uploadLiveFile(cleanSlug, f, (pct) => setUploadProgress(pct))

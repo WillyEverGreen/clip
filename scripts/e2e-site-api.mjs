@@ -534,5 +534,43 @@ await test('live pad password: set, change with the current hash, refuse without
   assert.equal((await (await fetch(`${API}/api/live/${slug}`)).json()).isProtected, false)
 })
 
+await test('live pad append: appends text cleanly and refuses locked rooms without password', async () => {
+  const { createHash } = await import('node:crypto')
+  const h = (pw, salt) => createHash('sha256').update(`${pw}:${salt}`).digest('hex')
+  const { slug } = await (await fetch(`${API}/api/live/new-slug`)).json()
+
+  await fetch(`${API}/api/live/${slug}/seed`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'line1' }),
+  })
+  const ok1 = await fetch(`${API}/api/live/${slug}/append`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'line2' }),
+  })
+  assert.equal(ok1.status, 200)
+  const st1 = await (await fetch(`${API}/api/live/${slug}`)).json()
+  assert.equal(st1.text, 'line1\n\nline2')
+
+  await fetch(`${API}/api/live/${slug}/security`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isProtected: true, salt: 's1', authHash: h('pass9', 's1') }),
+  })
+  const denied = await fetch(`${API}/api/live/${slug}/append`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'intrude' }),
+  })
+  assert.equal(denied.status, 401)
+  const allowed = await fetch(`${API}/api/live/${slug}/append`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-password': 'pass9' },
+    body: JSON.stringify({ text: 'line3' }),
+  })
+  assert.equal(allowed.status, 200)
+})
+
 console.log(`\n  ${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

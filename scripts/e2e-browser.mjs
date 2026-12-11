@@ -542,8 +542,10 @@ await test('Escape closes the file preview', async (page) => {
   if (await page.evaluate(PREVIEW_OPEN)) throw new Error('Escape did not close the preview')
 })
 
-await test('PWA Share Target receives shared files via Service Worker and sends directly to a custom URL', async (page) => {
-  await page.goto(UI + '/')
+const TXT_PATH = join(SHOTS, 'note.txt')
+writeFileSync(TXT_PATH, 'shared-from-phone-note')
+
+async function waitForServiceWorker(page) {
   const swReady = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return false
     const reg = await Promise.race([
@@ -553,26 +555,65 @@ await test('PWA Share Target receives shared files via Service Worker and sends 
     return Boolean(reg)
   })
   if (!swReady) throw new Error('Service Worker failed to register/activate on localhost')
+}
 
-  // Simulate Android/Chrome Web Share Target POST /share-target form submission
-  await page.evaluate(() => {
+async function submitShareTarget(page, { filePaths = [], text = '' }) {
+  await page.evaluate((sharedText) => {
+    document.getElementById('sw-share-sim')?.remove()
     const form = document.createElement('form')
+    form.id = 'sw-share-sim'
     form.method = 'POST'
     form.action = '/share-target'
     form.enctype = 'multipart/form-data'
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.name = 'files'
-    form.appendChild(input)
+    if (sharedText) {
+      const t = document.createElement('input')
+      t.type = 'text'
+      t.name = 'text'
+      t.value = sharedText
+      form.appendChild(t)
+    }
+    const f = document.createElement('input')
+    f.type = 'file'
+    f.name = 'files'
+    f.multiple = true
+    form.appendChild(f)
     document.body.appendChild(form)
-    form.id = 'sw-share-sim'
-  })
-  await page.locator('#sw-share-sim input[type=file]').setInputFiles(PNG_PATH)
+  }, text)
+  if (filePaths.length > 0) {
+    await page.locator('#sw-share-sim input[type=file]').setInputFiles(filePaths)
+  }
   await Promise.all([
     page.waitForURL((u) => u.pathname === '/' && !u.searchParams.has('shared'), { timeout: 15000 }),
     page.evaluate(() => document.getElementById('sw-share-sim').submit()),
   ])
+}
 
+await test('home hero renders Clip SVG logo cleanly with accessible heading and boot SVG on reload', async (page) => {
+  await page.goto(UI + '/', { waitUntil: 'networkidle' })
+  const info = await page.evaluate(async () => {
+    const html = await fetch('/').then((r) => r.text())
+    const img = document.querySelector('h1 img')
+    const h1Text = document.querySelector('h1')?.textContent
+    return {
+      hasBootSvg: /id="boot"[^>]*><div><svg/.test(html),
+      hasPlainBoot: html.includes('<b>Clip</b>'),
+      h1Text,
+      logoLoaded: Boolean(img && img.complete && img.naturalWidth > 0),
+    }
+  })
+  if (!info.hasBootSvg || info.hasPlainBoot) throw new Error(`boot splash mismatch: ${JSON.stringify(info)}`)
+  if (info.h1Text !== 'Clip - Free File Sharing & Text Sharing') throw new Error(`unexpected h1 text: ${info.h1Text}`)
+  if (!info.logoLoaded) throw new Error('hero Clip SVG logo failed to load')
+  await page.setViewportSize({ width: 375, height: 812 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  if (overflow) throw new Error('home hero overflows at 375px width')
+})
+
+await test('PWA Share Target receives shared files via Service Worker and sends directly to a custom URL', async (page) => {
+  await page.goto(UI + '/')
+  await waitForServiceWorker(page)
+
+  await submitShareTarget(page, { filePaths: [PNG_PATH] })
   const banner = page.getByTestId('share-target-banner')
   await banner.waitFor({ timeout: 10000 })
   await expectText(page, 'photo.png', 5000)
@@ -586,31 +627,83 @@ await test('PWA Share Target receives shared files via Service Worker and sends 
   await page.waitForURL(new RegExp(`/${targetSlug}$`), { timeout: 15000 })
   await expectText(page, 'photo.png', 10000)
 
-  // Second share auto-loads the remembered URL & edit code and appends to the existing Clip
+  // Second share auto-loads the remembered URL, rejects wrong edit code, then appends with right code
   await page.goto(UI + '/')
-  await page.evaluate(() => {
-    const form = document.createElement('form')
-    form.method = 'POST'
-    form.action = '/share-target'
-    form.enctype = 'multipart/form-data'
-    const input = document.createElement('input')
-    input.type = 'text'
-    input.name = 'text'
-    input.value = 'appended-from-mobile-share'
-    form.appendChild(input)
-    document.body.appendChild(form)
-    form.id = 'sw-share-sim-2'
-  })
-  await Promise.all([
-    page.waitForURL((u) => u.pathname === '/' && !u.searchParams.has('shared'), { timeout: 15000 }),
-    page.evaluate(() => document.getElementById('sw-share-sim-2').submit()),
-  ])
+  await submitShareTarget(page, { filePaths: [TXT_PATH], text: 'appended-from-mobile-share' })
   const banner2 = page.getByTestId('share-target-banner')
   await banner2.waitFor({ timeout: 10000 })
+
+  await banner2.getByPlaceholder('Edit code (min 4)').fill('wrongcode')
+  await banner2.getByRole('button', { name: new RegExp(`Send to /${targetSlug}`) }).click()
+  await expectText(page, 'Wrong edit code', 5000)
+
+  await banner2.getByPlaceholder('Edit code (min 4)').fill('code1234')
   await banner2.getByRole('button', { name: new RegExp(`Send to /${targetSlug}`) }).click()
   await page.waitForURL(new RegExp(`/${targetSlug}$`), { timeout: 15000 })
   await expectText(page, 'appended-from-mobile-share', 10000)
   await expectText(page, 'photo.png', 10000)
+  await expectText(page, 'note.txt', 10000)
+})
+
+await test('PWA Share Target sends multi-file share straight to Live Pad at phone width (375px)', async (page) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(UI + '/')
+  await waitForServiceWorker(page)
+
+  await submitShareTarget(page, { filePaths: [PNG_PATH, TXT_PATH], text: 'live-share-note' })
+  const banner = page.getByTestId('share-target-banner')
+  await banner.waitFor({ timeout: 10000 })
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {
+    throw new Error('share-target banner caused horizontal overflow at 375px')
+  }
+
+  const liveSlug = 'pwalive-' + rand()
+  await banner.getByLabel('Target type').selectOption('live')
+  await banner.getByPlaceholder('your-url-slug').fill(liveSlug)
+  await banner.getByRole('button', { name: new RegExp(`Send to /live/${liveSlug}`) }).click()
+
+  await page.waitForURL(new RegExp(`/live/${liveSlug}$`), { timeout: 15000 })
+  await expectText(page, 'photo.png', 10000)
+  await expectText(page, 'note.txt', 10000)
+  const val = await page.locator('textarea').first().inputValue()
+  if (!val.includes('live-share-note')) throw new Error(`missing shared text in Live Pad: ${val}`)
+
+  // Second share appends text onto the already populated Live Pad
+  await page.goto(UI + '/')
+  await submitShareTarget(page, { text: 'second-live-share-note' })
+  const banner2 = page.getByTestId('share-target-banner')
+  await banner2.waitFor({ timeout: 10000 })
+  await banner2.getByLabel('Target type').selectOption('live')
+  await banner2.getByPlaceholder('your-url-slug').fill(liveSlug)
+  await banner2.getByRole('button', { name: new RegExp(`Send to /live/${liveSlug}`) }).click()
+  await page.waitForURL(new RegExp(`/live/${liveSlug}$`), { timeout: 15000 })
+  const val2 = await page.locator('textarea').first().inputValue()
+  if (!val2.includes('live-share-note') || !val2.includes('second-live-share-note')) {
+    throw new Error(`expected appended live share notes, got: ${val2}`)
+  }
+})
+
+await test('PWA Share Target banner can be dismissed to normal Create Link and cleans up on reload', async (page) => {
+  await page.goto(UI + '/?shared=err')
+  await expectText(page, 'Could not read shared item', 5000)
+  if (new URL(page.url()).searchParams.has('shared')) throw new Error('shared=err query param was not cleaned')
+
+  await waitForServiceWorker(page)
+  await submitShareTarget(page, { filePaths: [PNG_PATH] })
+  const banner = page.getByTestId('share-target-banner')
+  await banner.waitFor({ timeout: 10000 })
+  await banner.getByLabel('Dismiss quick share target').click()
+  if ((await banner.count()) !== 0) throw new Error('dismiss did not hide share-target banner')
+
+  // Shared file remains attached so normal Create Link works
+  await page.getByPlaceholder('Secret edit code').fill('code1234')
+  await page.getByRole('button', { name: /Create (Clip|Link)/ }).click()
+  await waitForSlug(page)
+  await expectText(page, 'photo.png', 10000)
+
+  // Returning to / must not replay consumed share
+  await page.goto(UI + '/')
+  if ((await page.getByTestId('share-target-banner').count()) !== 0) throw new Error('consumed share reappeared on reload')
 })
 
 if (process.env.ADMIN_KEY) {
