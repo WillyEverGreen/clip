@@ -2,7 +2,18 @@
  * Unit tests for Admin Analytics API client methods (Task 4)
  * Run with: node scripts/test-admin-analytics-ui.mjs
  */
+import { register } from 'node:module'
 import assert from 'node:assert/strict'
+
+// Node needs the file extension that the app's own imports leave out
+register(`data:text/javascript,
+export async function resolve(specifier, context, next) {
+  try { return await next(specifier, context) } catch (err) {
+    if (specifier.startsWith('.')) return next(specifier + '.ts', context);
+    throw err;
+  }
+}`)
+const api = await import('../frontend/src/lib/api.ts')
 
 // Mock global fetch
 let fetchCalls = []
@@ -20,7 +31,6 @@ globalThis.fetch = async (url, opts = {}) => {
 }
 
 // Target module under test
-import * as api from '../frontend/src/lib/api.ts'
 
 const {
   fetchAdminAnalytics,
@@ -73,7 +83,7 @@ await test('2. fetchAdminAnalytics formats request with default range=today and 
   assert.equal(fetchCalls.length, 1)
   const call = fetchCalls[0]
   assert.match(call.url, /\/api\/admin\/analytics\?range=today/)
-  assert.match(call.url, /key=my-secret-key/)
+  assert.doesNotMatch(call.url, /key=/, 'the admin key belongs in the header, not in a logged URL')
   assert.equal(call.opts.headers?.['Authorization'], 'Bearer my-secret-key')
   assert.deepEqual(result, mockResponseData)
 })
@@ -111,7 +121,7 @@ await test('5. fetchAdminDetectedIp fetches detected client IP', async () => {
   assert.equal(fetchCalls.length, 1)
   const call = fetchCalls[0]
   assert.match(call.url, /\/api\/admin\/analytics\/detected-ip/)
-  assert.match(call.url, /key=admin-key-123/)
+  assert.doesNotMatch(call.url, /key=/)
   assert.equal(call.opts.headers?.['Authorization'], 'Bearer admin-key-123')
   assert.deepEqual(result, { ip: '198.51.100.42' })
 })

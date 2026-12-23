@@ -13,6 +13,7 @@ import { mapPos, type Op } from '../lib/ot'
 import { CursorBar, RemoteCursorsOverlay } from '../components/LiveCursors'
 import {
   liveFileDownloadUrl,
+  fetchLiveFile,
   uploadLiveFile,
   deleteLiveFile,
   batchDeleteLiveFiles,
@@ -36,6 +37,7 @@ import {
   getMimeType
 } from '../lib/fileTypes'
 import { encryptContent, encryptFile, decryptFileBuffer, isEncryptedFileBuffer, generateSalt, computeAuthHash } from '../lib/crypto'
+import { readLiveFiles, replaceLiveFiles, zipLivePad } from '../lib/livePadFiles'
 import Logo from '../components/Logo'
 import QuoteWidget from '../components/QuoteWidget'
 import { useSeo } from '../lib/useSeo'
@@ -61,10 +63,11 @@ function LiveImageThumbnail({
   getP2PBlob: (id: string) => Blob | undefined
   onClick: () => void
 }) {
-  const [src, setSrc] = useState<string>(() => {
+  const [src, setSrc] = useState<string | undefined>(() => {
     const p2p = getP2PBlob(file.id)
     if (p2p) return URL.createObjectURL(p2p)
-    return liveFileDownloadUrl(slug, file.id, file.fileMime, file.fileName)
+    // A locked pad's picture has to be fetched and decrypted first (below)
+    return isProtected ? undefined : liveFileDownloadUrl(slug, file.id, file.fileMime, file.fileName)
   })
 
   useEffect(() => {
@@ -94,8 +97,7 @@ function LiveImageThumbnail({
       }
 
       try {
-        const url = liveFileDownloadUrl(slug, file.id, file.fileMime, file.fileName)
-        const res = await fetch(url)
+        const res = await fetchLiveFile(slug, file)
         if (!res.ok) return
         const buf = await res.arrayBuffer()
         if (isEncryptedFileBuffer(buf) && livePass) {
@@ -122,6 +124,8 @@ function LiveImageThumbnail({
       active = false
       if (blobUrlToRevoke) URL.revokeObjectURL(blobUrlToRevoke)
     }
+  // The list is rebuilt on every update; only a different file needs loading again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.id, file.fileName, file.fileMime, slug, getP2PBlob, isProtected, isAuthenticated])
 
   return (
@@ -243,6 +247,7 @@ export default function LivePage() {
     isProtectionChecked,
     authError,
     authenticate,
+    expectPassword,
     isP2PActive,
     p2pPeerCount,
     sendP2PFile,
@@ -574,8 +579,8 @@ export default function LivePage() {
     const file = files.find(f => f.id === fileId)
     if (!window.confirm(`Remove "${file?.fileName ?? 'this file'}" for everyone in this LivePad? This cannot be undone.`)) return false
     try {
-      removeLocalFile(fileId)
       await deleteLiveFile(slug, fileId)
+      removeLocalFile(fileId)
       setSelectedFileIds(prev => prev.filter(id => id !== fileId))
       showToast('File removed', 'info')
       return true
@@ -606,8 +611,8 @@ export default function LivePage() {
     const count = selectedFileIds.length
     setIsBatchDeleting(true)
     try {
-      removeLocalFiles(selectedFileIds)
       await batchDeleteLiveFiles(slug, selectedFileIds)
+      removeLocalFiles(selectedFileIds)
       setSelectedFileIds([])
       showToast(`Removed ${count} file${count > 1 ? 's' : ''}`, 'info')
     } catch (err) {
@@ -645,10 +650,14 @@ export default function LivePage() {
       if (live?.salt && currentPass) {
         currentHash = await computeAuthHash(currentPass, live.salt)
       }
+      // Files here are encrypted with the password: read them all first, or nobody could open them afterwards
+      const plain = await readLiveFiles(slug, files, currentPass, getP2PBlob)
       await setLiveSecurity(slug, false, undefined, undefined, currentHash)
+      expectPassword(null)
       sessionStorage.removeItem('clip_live_pass_' + slug)
       setIsProtected(false)
       setIsAuthenticated(true)
+      await replaceLiveFiles(slug, files, plain, '')
       setShowSecurityModal(false)
       showToast('LivePad is now public! Anyone with the link can join.', 'success')
     } catch (err: unknown) {
@@ -675,10 +684,19 @@ export default function LivePage() {
       }
       const newSalt = generateSalt()
       const newAuthHash = await computeAuthHash(newRoomPassword, newSalt)
-      await setLiveSecurity(slug, true, newAuthHash, newSalt, currentHash)
+      // Move every file to the new password. Reading them first means a problem stops this before anything changes.
+      const plain = await readLiveFiles(slug, files, currentPass, getP2PBlob)
+      const previous = expectPassword(newRoomPassword)
+      try {
+        await setLiveSecurity(slug, true, newAuthHash, newSalt, currentHash)
+      } catch (err) {
+        expectPassword(previous)
+        throw err
+      }
       sessionStorage.setItem('clip_live_pass_' + slug, newRoomPassword)
       setIsProtected(true)
       setIsAuthenticated(true)
+      await replaceLiveFiles(slug, files, plain, newRoomPassword)
       setNewRoomPassword('')
       setShowSecurityModal(false)
       showToast('Room password successfully updated!', 'success')
@@ -698,8 +716,7 @@ export default function LivePage() {
       if (p2pBlob) {
         buf = await p2pBlob.arrayBuffer()
       } else {
-        const url = liveFileDownloadUrl(slug, f.id, f.fileMime, f.fileName)
-        const res = await fetch(url)
+        const res = await fetchLiveFile(slug, f)
         if (!res.ok) throw new Error('Fetch failed')
         buf = await res.arrayBuffer()
       }
@@ -732,6 +749,10 @@ export default function LivePage() {
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
     } catch (err) {
       console.error('Download error:', err)
+      if (isProtected) {
+        showToast('Could not download this file. Please try again.', 'error')
+        return
+      }
       const a = document.createElement('a')
       a.href = liveFileDownloadUrl(slug, f.id, f.fileMime, f.fileName)
       a.download = f.fileName.split(/[/\\]/).pop() || f.fileName
@@ -739,7 +760,28 @@ export default function LivePage() {
       a.click()
       document.body.removeChild(a)
     }
-  }, [slug, getP2PBlob])
+  }, [slug, getP2PBlob, isProtected, showToast])
+
+  /** A locked pad is zipped here, so its password never leaves the browser. */
+  const [isZipping, setIsZipping] = useState(false)
+  const handleDownloadLockedZip = async () => {
+    setIsZipping(true)
+    try {
+      const zip = await zipLivePad(slug, text, files, sessionStorage.getItem('clip_live_pass_' + slug) || '', getP2PBlob)
+      const url = URL.createObjectURL(zip)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${slug}-live.zip`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not build the ZIP. Please try again.', 'error')
+    } finally {
+      setIsZipping(false)
+    }
+  }
 
   const handleTriggerPreview = useCallback(async (f: { id: string; fileName: string; fileMime: string; fileSize: number }) => {
     const livePass = sessionStorage.getItem('clip_live_pass_' + slug) || ''
@@ -751,8 +793,7 @@ export default function LivePage() {
         if (p2pBlob) {
           buf = await p2pBlob.arrayBuffer()
         } else {
-          const url = liveFileDownloadUrl(slug, f.id, f.fileMime, f.fileName)
-          const res = await fetch(url)
+          const res = await fetchLiveFile(slug, f)
           if (!res.ok) throw new Error('Fetch failed')
           buf = await res.arrayBuffer()
         }
@@ -771,12 +812,13 @@ export default function LivePage() {
             })
             return
           }
-        } else if (p2pBlob) {
-          const blobUrl = URL.createObjectURL(p2pBlob)
+        } else {
+          const blob = p2pBlob ?? new Blob([buf], { type: f.fileMime || 'application/octet-stream' })
+          const blobUrl = URL.createObjectURL(blob)
           setPreviewFile({
             id: f.id,
             url: blobUrl,
-            blob: p2pBlob,
+            blob,
             name: f.fileName,
             mime: f.fileMime,
             size: f.fileSize,
@@ -893,9 +935,8 @@ export default function LivePage() {
         if (p2pBlob) {
           buf = await p2pBlob.arrayBuffer()
         } else {
-          const url = liveFileDownloadUrl(slug, f.id, f.fileMime, f.fileName)
           try {
-            const res = await fetch(url)
+            const res = await fetchLiveFile(slug, f)
             if (res.ok) {
               buf = await res.arrayBuffer()
             }
@@ -903,7 +944,11 @@ export default function LivePage() {
             if (import.meta.env.DEV) console.warn('Fetch live file failed:', e)
           }
         }
-        if (!buf) continue
+        if (!buf) {
+          // Saving without it would lose the file, and replacing an existing clip would delete the saved copy too
+          setSaveError(`Could not read "${f.fileName}" from this pad. Try again, or remove that file and save the rest.`)
+          return
+        }
 
         let rawFile: File
         let isAlreadyEncrypted = false
@@ -1445,11 +1490,15 @@ Tip: Paste images directly from your clipboard (Ctrl+V) or drag and drop any fil
 
                     {/* Quick ZIP download if files exist */}
                     {files.length > 0 && (() => {
-                      const cachedPass = isProtected ? (sessionStorage.getItem('clip_live_pass_' + slug) || '') : ''
-                      const zipHref = liveZipDownloadUrl(slug) + (cachedPass ? `?pass=${encodeURIComponent(cachedPass)}` : '')
                       return (
                         <a
-                          href={zipHref}
+                          href={liveZipDownloadUrl(slug)}
+                          onClick={(e) => {
+                            if (!isProtected) return
+                            e.preventDefault()
+                            if (!isZipping) void handleDownloadLockedZip()
+                          }}
+                          aria-busy={isZipping}
                           download={`${slug}_files.zip`}
                           className="btn btn-secondary"
                           style={{

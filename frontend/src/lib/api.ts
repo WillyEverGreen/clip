@@ -1,3 +1,5 @@
+import { computeAuthHash } from './crypto'
+
 const LIVE_WORKER_URL = 'https://clip-worker.saibalkawade10.workers.dev'
 const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 export const BASE = (typeof import.meta !== 'undefined' && (import.meta as ImportMeta & { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) || (isLocal ? '' : LIVE_WORKER_URL)
@@ -140,14 +142,30 @@ export function zipUrl(slug: string): string {
 }
 
 // ── Live Pad API Helpers ───────────────────────────────────────────────────────
+/**
+ * Proof that this browser knows the room password. The password itself is never sent: it also encrypts the
+ * room's files, so the server must not learn it.
+ */
+async function liveAuthHeaders(slug: string, password?: string): Promise<Record<string, string>> {
+  const pass = password ?? (typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null)
+  if (!pass) return {}
+  // The salt changes whenever the password is set, so ask for the current one
+  const room = await getLiveState(slug)
+  if (!room.isProtected || !room.salt) return {}
+  return { 'x-auth-hash': await computeAuthHash(pass, room.salt) }
+}
+
+/** Direct link to a file in a public pad. A locked pad's files need `fetchLiveFile`. */
 export function liveFileDownloadUrl(slug: string, fileId: string, mime?: string, name?: string): string {
   const q = new URLSearchParams()
   if (mime) q.set('mime', mime)
   if (name) q.set('name', name)
-  const pass = typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null
-  if (pass) q.set('pass', pass)
   const query = q.toString() ? `?${q.toString()}` : ''
-  return `${BASE}/api/live/${slug}/file/${fileId}${query}`
+  return `${BASE}/api/live/${slug}/file/${encodeURIComponent(fileId)}${query}`
+}
+
+export async function fetchLiveFile(slug: string, file: { id: string; fileName: string; fileMime: string }, password?: string): Promise<Response> {
+  return fetch(liveFileDownloadUrl(slug, file.id, file.fileMime, file.fileName), { headers: await liveAuthHeaders(slug, password) })
 }
 
 export async function uploadLiveFile(
@@ -159,15 +177,13 @@ export async function uploadLiveFile(
 ): Promise<FileItem> {
   const form = new FormData()
   form.append('file', file, file.name)
+  const auth = await liveAuthHeaders(slug, password)
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${BASE}/api/live/${slug}/upload`)
 
-    const pass = password ?? (typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null)
-    if (pass) {
-      xhr.setRequestHeader('x-password', pass)
-    }
+    for (const [name, value] of Object.entries(auth)) xhr.setRequestHeader(name, value)
 
     xhr.upload.addEventListener('progress', (e) => {
       if (e.lengthComputable && onProgress) {
@@ -210,16 +226,13 @@ export interface LiveStateResponse {
   error?: string
 }
 
+/** Zip of a public pad, built by the server. A locked pad is zipped in the browser (see livePadFiles.ts). */
 export function liveZipDownloadUrl(slug: string): string {
-  const pass = typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null
-  const query = pass ? `?pass=${encodeURIComponent(pass)}` : ''
-  return `${BASE}/api/live/${slug}/zip${query}`
+  return `${BASE}/api/live/${slug}/zip`
 }
 
 export async function deleteLiveFile(slug: string, fileId: string): Promise<void> {
-  const pass = typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null
-  const headers: Record<string, string> = {}
-  if (pass) headers['x-password'] = pass
+  const headers = await liveAuthHeaders(slug)
 
   const res = await fetch(`${BASE}/api/live/${slug}/file/${fileId}`, {
     method: 'DELETE',
@@ -231,10 +244,8 @@ export async function deleteLiveFile(slug: string, fileId: string): Promise<void
   }
 }
 
-export async function batchDeleteLiveFiles(slug: string, fileIds: string[]): Promise<void> {
-  const pass = typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (pass) headers['x-password'] = pass
+export async function batchDeleteLiveFiles(slug: string, fileIds: string[], password?: string): Promise<void> {
+  const headers = { 'Content-Type': 'application/json', ...await liveAuthHeaders(slug, password) }
 
   const res = await fetch(`${BASE}/api/live/${slug}/files/delete`, {
     method: 'POST',
@@ -268,20 +279,20 @@ export async function seedLiveRoom(
   slug: string,
   text?: string,
   files?: FileItem[],
-  security?: { isProtected: boolean; authHash?: string; salt?: string },
+  /** Room password, when the caller has it but has not stored it for the session. */
+  password?: string,
 ): Promise<void> {
+  const headers = { 'Content-Type': 'application/json', ...await liveAuthHeaders(slug, password) }
   const res = await fetch(`${BASE}/api/live/${slug}/seed`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, files, security }),
+    headers,
+    body: JSON.stringify({ text, files }),
   })
   if (!res.ok) throw await res.json().catch(() => ({ error: 'seed_failed' }))
 }
 
 export async function appendLiveText(slug: string, text: string, password?: string): Promise<void> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  const pass = password ?? (typeof window !== 'undefined' ? sessionStorage.getItem('clip_live_pass_' + slug) : null)
-  if (pass) headers['x-password'] = pass
+  const headers = { 'Content-Type': 'application/json', ...await liveAuthHeaders(slug, password) }
   const res = await fetch(`${BASE}/api/live/${slug}/append`, {
     method: 'POST',
     headers,
@@ -332,6 +343,8 @@ export async function verifyEditCode(slug: string, editCode: string): Promise<bo
     body: JSON.stringify({ editCode }),
   })
   const json = await res.json()
+  // "Too many tries" is not "wrong code"
+  if (!res.ok) throw json as ApiError
   return json.valid === true
 }
 
@@ -392,7 +405,7 @@ export interface AdminLiveRoomsResponse {
 }
 
 export async function fetchAdminEntries(adminKey: string): Promise<AdminListResponse> {
-  const res = await fetch(`${BASE}/api/admin/entries?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/entries`, {
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
   const json = await res.json()
@@ -401,7 +414,7 @@ export async function fetchAdminEntries(adminKey: string): Promise<AdminListResp
 }
 
 export async function fetchAdminLiveRooms(adminKey: string): Promise<AdminLiveRoomsResponse> {
-  const res = await fetch(`${BASE}/api/admin/live-rooms?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/live-rooms`, {
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
   const json = await res.json()
@@ -410,7 +423,7 @@ export async function fetchAdminLiveRooms(adminKey: string): Promise<AdminLiveRo
 }
 
 export async function adminDeleteEntry(slug: string, adminKey: string): Promise<void> {
-  const res = await fetch(`${BASE}/api/admin/entry/${slug}?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/entry/${slug}`, {
     method: 'DELETE',
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
@@ -419,7 +432,7 @@ export async function adminDeleteEntry(slug: string, adminKey: string): Promise<
 }
 
 export async function adminDeleteLiveRoom(slug: string, adminKey: string): Promise<void> {
-  const res = await fetch(`${BASE}/api/admin/live/${slug}?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/live/${slug}`, {
     method: 'DELETE',
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
@@ -454,7 +467,7 @@ export async function fetchAdminAnalytics(
   adminKey: string,
   range: 'today' | '7d' | '30d' = 'today'
 ): Promise<AnalyticsSummary> {
-  const res = await fetch(`${BASE}/api/admin/analytics?range=${range}&key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/analytics?range=${range}`, {
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
   const json = await res.json()
@@ -463,7 +476,7 @@ export async function fetchAdminAnalytics(
 }
 
 export async function fetchAdminDetectedIp(adminKey: string): Promise<{ ip: string }> {
-  const res = await fetch(`${BASE}/api/admin/analytics/detected-ip?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/analytics/detected-ip`, {
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
   const json = await res.json()
@@ -472,7 +485,7 @@ export async function fetchAdminDetectedIp(adminKey: string): Promise<{ ip: stri
 }
 
 export async function fetchAdminExcludedIps(adminKey: string): Promise<{ excludedIps: string[] }> {
-  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips`, {
     headers: { 'Authorization': `Bearer ${adminKey}` },
   })
   const json = await res.json()
@@ -484,7 +497,7 @@ export async function addAdminExcludedIp(
   adminKey: string,
   ip: string
 ): Promise<{ success: boolean; excludedIps: string[] }> {
-  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${adminKey}`,
@@ -501,7 +514,7 @@ export async function removeAdminExcludedIp(
   adminKey: string,
   ip: string
 ): Promise<{ success: boolean; excludedIps: string[] }> {
-  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips?key=${encodeURIComponent(adminKey)}`, {
+  const res = await fetch(`${BASE}/api/admin/analytics/excluded-ips`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${adminKey}`,

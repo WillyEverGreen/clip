@@ -2,7 +2,8 @@ import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { Env, FileItem } from './lib/types'
 import { securityHeaders } from './lib/headers'
-import { strictCors } from './lib/cors'
+import { isAllowedOrigin, strictCors } from './lib/cors'
+import { ZipBuilder, bytesResponse, contentDisposition, isActiveContent, isLiveFileId, safeMime } from './lib/files'
 import { handleCreate } from './handlers/create'
 import { handleRead, handleReadFile, handleReadRaw } from './handlers/read'
 import { handleVerify } from './handlers/verify'
@@ -15,11 +16,11 @@ import { handleAdminList, handleAdminDelete, handleAdminPurgeAll, handleAdminLiv
 import { handleAnalyticsEvent, handleAdminAnalytics, handleAdminExcludedIps, handleAdminDetectedIp } from './handlers/analytics'
 import { handleReadZip } from './handlers/zip'
 import { getMimeType, validateMime } from './lib/mime'
-import { zipSync, strToU8 } from 'fflate'
+import { strToU8 } from 'fflate'
 import { isEncryptedFileBuffer, decryptFileArrayBuffer, isEncrypted, decryptContent } from './lib/crypto'
 import { BEAM_PIN_RE, extractTurnRelays, generateBeamPin, meteredHost } from './lib/beam'
 import { lobbyGroupForIp } from './lib/beamLobby'
-import { checkRateLimit, getClientIp } from './lib/rateLimit'
+import { checkRateLimit, getClientIp, isRateLimited } from './lib/rateLimit'
 import { handleBigStart, handleBigSign, handleBigComplete, handleBigInfo, handleBigDownload, handleBigDelete, sweepBigFiles } from './handlers/big'
 import { handleNineAiIndex, handleNineAiInstall, handleNineAiAsk, handleNineAiHealth } from './9ai/index'
 
@@ -41,7 +42,6 @@ app.use('*', (c, next) => strictCors(c.env.FRONTEND_ORIGIN)(c, next))
 
 app.onError((err, c) => {
   console.error('Worker global error:', err)
-  console.error('internal error:', err)
   return c.json({ error: 'internal_error', message: 'Something went wrong on the server. Please try again.' }, 500)
 })
 
@@ -113,7 +113,7 @@ app.get('/api/entry/:slug/events', async (c) => {
   )
   const headers = new Headers(res.headers)
   const reqOrigin = c.req.header('Origin') || ''
-  const allowedOrigin = (reqOrigin.includes('localhost') || reqOrigin.endsWith('.pages.dev') || reqOrigin.endsWith('.foo.ng'))
+  const allowedOrigin = isAllowedOrigin(reqOrigin, c.env.FRONTEND_ORIGIN)
     ? reqOrigin
     : (c.env.FRONTEND_ORIGIN || '*')
   headers.set('Access-Control-Allow-Origin', allowedOrigin)
@@ -167,21 +167,19 @@ async function verifyLiveRoomAuth(c: Context<{ Bindings: Env }>, slug: string): 
   const authHeader = c.req.header('x-auth-hash')
   const pass = c.req.header('x-password') || c.req.header('x-pass') || c.req.query('password') || c.req.query('pass') || c.req.query('p')
   
-  if (authHeader) {
-    const authRes = await obj.fetch(`https://clip-do/room/${slug}/live-state`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hash: authHeader }),
-    })
-    const authedData = authRes.ok ? (await authRes.json().catch(() => data) as LiveRoomStatePayload) : data
-    return { authorized: authRes.ok, state: authedData }
-  }
+  if (!authHeader && !(pass && data.salt)) return { authorized: false, state: data }
 
-  if (pass && data.salt) {
-    const enc = new TextEncoder()
-    // Standard frontend computeAuthHash: SHA-256(`${pass}:${data.salt}`)
-    const hashBuf = await crypto.subtle.digest('SHA-256', enc.encode(`${pass}:${data.salt}`))
-    const hash = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('')
+  // Only wrong passwords count, so working in a room never runs into the limit
+  const ip = getClientIp(c.req.raw)
+  if (await isRateLimited(c.env.PASTE_KV, 'live:auth', ip, slug)) return { authorized: false, state: data }
+
+  const sha256 = async (text: string) => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
+  }
+  // What the page sends, then the older format without a separator
+  const hashes = authHeader ? [authHeader] : [await sha256(`${pass}:${data.salt}`), await sha256(`${data.salt}${pass}`)]
+  for (const hash of hashes) {
     const authRes = await obj.fetch(`https://clip-do/room/${slug}/live-state`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -191,19 +189,9 @@ async function verifyLiveRoomAuth(c: Context<{ Bindings: Env }>, slug: string): 
       const authedData = await authRes.json().catch(() => data) as LiveRoomStatePayload
       return { authorized: true, state: authedData }
     }
-
-    // Fallback: legacy salt+pass without delimiter
-    const legBuf = await crypto.subtle.digest('SHA-256', enc.encode(data.salt + pass))
-    const legHash = Array.from(new Uint8Array(legBuf)).map(b => b.toString(16).padStart(2, '0')).join('')
-    const legRes = await obj.fetch(`https://clip-do/room/${slug}/live-state`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hash: legHash }),
-    })
-    const authedData = legRes.ok ? (await legRes.json().catch(() => data) as LiveRoomStatePayload) : data
-    return { authorized: legRes.ok, state: authedData }
   }
 
+  await checkRateLimit(c.env.PASTE_KV, 'live:auth', ip, slug)
   return { authorized: false, state: data }
 }
 
@@ -214,6 +202,9 @@ async function verifyLiveRoomAuth(c: Context<{ Bindings: Env }>, slug: string): 
 app.get('/api/live/new-slug', async (c) => {
   const KV_TTL_30D = 86_400 * 30 // 30 days — covers any reasonable session lifetime
   const MAX_ATTEMPTS = 8
+
+  const limit = await checkRateLimit(c.env.PASTE_KV, 'live:new', getClientIp(c.req.raw))
+  if (limit.limited) return c.json({ error: 'rate_limited', retryAfter: limit.retryAfter }, 429, { 'Retry-After': String(limit.retryAfter ?? 120) })
 
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const candidate = generateLiveSlug()
@@ -286,6 +277,9 @@ app.get('/api/live/:slug', async (c) => {
         body: JSON.stringify({
           text: entry.content || '',
           files: entry.files || [],
+          // An untouched copy goes when the clip goes
+          copyOf: { expiresAt: entry.expiresAt },
+          filesExpireAt: entry.fileExpiresAt,
         }),
       })
       if (seedRes.ok) {
@@ -305,6 +299,8 @@ app.post('/api/live/:slug/auth', async (c) => {
   if (!c.env.CLIP_DO) return c.json({ error: 'live_unavailable' }, 503)
   const slug = c.req.param('slug') ?? ''
   if (!slug) return c.json({ error: 'not_found' }, 404)
+  const ip = getClientIp(c.req.raw)
+  if (await isRateLimited(c.env.PASTE_KV, 'live:auth', ip, slug)) return c.json({ error: 'rate_limited', retryAfter: 120 }, 429, { 'Retry-After': '120' })
   const body = await c.req.json().catch(() => ({}))
   const id  = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
@@ -313,6 +309,7 @@ app.post('/api/live/:slug/auth', async (c) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+  if (res.status === 401) await checkRateLimit(c.env.PASTE_KV, 'live:auth', ip, slug)
   const data = await res.json()
   return c.json(data, res.status as ContentfulStatusCode, {
     'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
@@ -324,6 +321,8 @@ app.post('/api/live/:slug/security', async (c) => {
   if (!c.env.CLIP_DO) return c.json({ error: 'live_unavailable' }, 503)
   const slug = c.req.param('slug') ?? ''
   if (!slug) return c.json({ error: 'not_found' }, 404)
+  const ip = getClientIp(c.req.raw)
+  if (await isRateLimited(c.env.PASTE_KV, 'live:auth', ip, slug)) return c.json({ error: 'rate_limited', retryAfter: 120 }, 429, { 'Retry-After': '120' })
   const body = await c.req.json().catch(() => ({}))
   const id  = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
@@ -353,6 +352,7 @@ app.post('/api/live/:slug/security', async (c) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+  if (res.status === 403) await checkRateLimit(c.env.PASTE_KV, 'live:auth', ip, slug)
   const data = await res.json()
   return c.json(data, res.status as ContentfulStatusCode)
 })
@@ -362,13 +362,19 @@ app.post('/api/live/:slug/seed', async (c) => {
   if (!c.env.CLIP_DO) return c.json({ error: 'live_unavailable' }, 503)
   const slug = c.req.param('slug') ?? ''
   if (!slug) return c.json({ error: 'not_found' }, 404)
-  const body = await c.req.json().catch(() => ({}))
+
+  const authCheck = await verifyLiveRoomAuth(c, slug)
+  if (!authCheck.authorized) {
+    return c.json({ error: 'unauthorized', message: 'Password required to add content to this private room.' }, 401)
+  }
+
+  const { text, files } = (await c.req.json().catch(() => null) ?? {}) as { text?: unknown; files?: unknown }
   const id  = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
   const res = await obj.fetch(`https://clip-do/room/${slug}/seed`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ text, files }),
   })
   const data = await res.json()
   return c.json(data, res.status as ContentfulStatusCode)
@@ -487,11 +493,12 @@ app.delete('/api/live/:slug/file/:fileId', async (c) => {
     return c.json({ error: 'unauthorized', message: 'Password required to delete files from this private room.' }, 401)
   }
 
-  await deleteFileKV(c.env.PASTE_KV, slug, fileId)
+  // A pad opened from a clip lists the clip's own files: here they only leave the pad. The clip's edit code deletes them.
+  if (isLiveFileId(fileId)) await deleteFileKV(c.env.PASTE_KV, slug, fileId)
 
   const id = c.env.CLIP_DO.idFromName(slug)
   const obj = c.env.CLIP_DO.get(id)
-  await obj.fetch(`https://clip-do/room/${slug}/live-file/${fileId}`, {
+  await obj.fetch(`https://clip-do/room/${slug}/live-file/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
   })
 
@@ -509,15 +516,15 @@ app.post('/api/live/:slug/files/delete', async (c) => {
     return c.json({ error: 'unauthorized', message: 'Password required to delete files from this private room.' }, 401)
   }
 
-  const body = await c.req.json().catch(() => ({})) as { fileIds?: string[] }
-  const fileIds = body?.fileIds
-  if (!Array.isArray(fileIds) || fileIds.length === 0) {
+  const body = await c.req.json().catch(() => ({})) as { fileIds?: unknown[] }
+  const fileIds = Array.isArray(body?.fileIds) ? body.fileIds.filter((id): id is string => typeof id === 'string').slice(0, 200) : []
+  if (fileIds.length === 0) {
     return c.json({ error: 'missing_file_ids' }, 400)
   }
 
-  // Delete all binaries from KV
+  // Delete the pad's own binaries from KV (never a clip's files, see above)
   for (const fileId of fileIds) {
-    await deleteFileKV(c.env.PASTE_KV, slug, fileId)
+    if (isLiveFileId(fileId)) await deleteFileKV(c.env.PASTE_KV, slug, fileId)
   }
 
   // Notify DO
@@ -547,18 +554,14 @@ app.get('/api/live/:slug/file/:fileId', async (c) => {
   if (!fileData) return c.json({ error: 'not_found' }, 404)
 
   const requestedName = c.req.query('name') || fileId
-  // Isolate basename to prevent Windows filename errors when relative paths are present
-  const baseName = requestedName.split(/[/\\]/).pop() || requestedName
-  const sanitizedBase = baseName.replace(/["\r\n]/g, '_')
-  const requestedMime = c.req.query('mime') || getMimeType(requestedName) || 'application/octet-stream'
+  const mime = safeMime(c.req.query('mime') || getMimeType(requestedName))
 
-  return new Response(fileData, {
-    headers: {
-      'Content-Type':        requestedMime,
-      'Content-Disposition': `inline; filename="${sanitizedBase}"; filename*=UTF-8''${encodeURIComponent(requestedName)}`,
-      'Cache-Control':       'no-cache, must-revalidate',
-      'Pragma':              'no-cache',
-    },
+  // The type comes from the link, so a page or script must never open as one: those are only ever downloads
+  return bytesResponse(c.req.raw, fileData, {
+    'Content-Type':        mime,
+    'Content-Disposition': contentDisposition(isActiveContent(mime) ? 'attachment' : 'inline', requestedName),
+    'Cache-Control':       'no-cache, must-revalidate',
+    'Pragma':              'no-cache',
   })
 })
 
@@ -575,7 +578,7 @@ app.get('/api/live/:slug/zip', async (c) => {
 
   const data = authCheck.state || {}
   const password = c.req.header('x-password') || c.req.header('x-pass') || c.req.query('password') || c.req.query('pass') || c.req.query('p')
-  const zipFiles: Record<string, Uint8Array> = {}
+  const zip = new ZipBuilder()
 
   if (data.text) {
     let textToZip = data.text
@@ -583,7 +586,7 @@ app.get('/api/live/:slug/zip', async (c) => {
       const decText = await decryptContent(data.text, password)
       if (decText !== null) textToZip = decText
     }
-    zipFiles[`${slug}.txt`] = strToU8(textToZip)
+    zip.add(`${slug}.txt`, strToU8(textToZip))
   }
 
   const MAX_ZIP_SIZE_MB = 25
@@ -609,28 +612,14 @@ app.get('/api/live/:slug/zip', async (c) => {
           }
         }
 
-        const cleanBase = (name || file.id).split(/[/\\]/).pop() || file.id
-        name = cleanBase.replace(/[^a-zA-Z0-9_.-]/g, '_')
-        if (zipFiles[name]) {
-          const parts = name.split('.')
-          const ext = parts.length > 1 ? `.${parts.pop()}` : ''
-          const base = parts.join('.')
-          let cNum = 2
-          while (zipFiles[name]) {
-            name = `${base} (${cNum})${ext}`
-            cNum++
-          }
-        }
-        zipFiles[name] = fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes)
+        zip.add(name, fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes), file.id)
       }
     }
   }
 
-  if (Object.keys(zipFiles).length === 0) {
-    zipFiles[`${slug}.txt`] = strToU8('')
-  }
+  if (zip.size === 0) zip.add(`${slug}.txt`, strToU8(''))
 
-  const zipped = zipSync(zipFiles)
+  const zipped = zip.build()
   return new Response(zipped, {
     headers: {
       'Content-Type':        'application/zip',
@@ -760,6 +749,7 @@ export default {
     const routerKey = env.NINEAI_ROUTER_KEY || env.ROUTER_KEY
     ctx.waitUntil(Promise.allSettled([
       sweepBigFiles(env, Date.now() + (Number(env.SWEEP_CLOCK_SKEW_MS) || 0)).then((r) => console.log('big sweep', JSON.stringify(r))),
+      env.ANALYTICS_DO ? env.ANALYTICS_DO.get(env.ANALYTICS_DO.idFromName('global')).maintain() : Promise.resolve(),
       env.ROUTER_URL ? fetch(env.ROUTER_URL + '/models', { headers: routerKey ? { Authorization: 'Bearer ' + routerKey } : undefined, signal: AbortSignal.timeout(5000) }).catch(() => {}) : Promise.resolve()
     ]))
   },

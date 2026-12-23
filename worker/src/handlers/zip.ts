@@ -2,7 +2,8 @@ import type { Context } from 'hono'
 import type { Env } from '../lib/types'
 import { getEntry, getFileKV } from '../lib/kv'
 import { isEncrypted, decryptContent, isEncryptedFileBuffer, decryptFileArrayBuffer } from '../lib/crypto'
-import { zipSync, strToU8 } from 'fflate'
+import { strToU8 } from 'fflate'
+import { ZipBuilder } from '../lib/files'
 
 // ── ETag helper ───────────────────────────────────────────────────────────────
 function makeETag(slug: string, updatedAt: number, extra?: number): string {
@@ -41,7 +42,7 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
 
   // 1. Add text content as <slug>.txt
   const password = c.req.header('x-password') || c.req.header('x-pass') || c.req.query('password') || c.req.query('pass') || c.req.query('p')
-  const zipFiles: Record<string, Uint8Array> = {}
+  const zip = new ZipBuilder()
   if (entry.content) {
     let contentToZip = entry.content
     if (isEncrypted(entry.content)) {
@@ -54,7 +55,8 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
         }
       }
     }
-    zipFiles[`${slug}.txt`] = strToU8(contentToZip)
+    // A files-only locked clip stores this marker where the text would be; it is not something the owner wrote
+    if (contentToZip !== '{"file_lock":true}') zip.add(`${slug}.txt`, strToU8(contentToZip))
   }
 
   // 2. Add each attached file
@@ -89,10 +91,6 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
             }
           }
 
-          // Sanitize filename to prevent Zip Slip path traversal
-          const cleanBase = (name || file.id).split(/[/\\]/).pop() || file.id
-          name = cleanBase.replace(/[^a-zA-Z0-9_.-]/g, '_')
-
           // Check size as we load files
           totalFileSize += fileBytes.byteLength
           if (totalFileSize > MAX_ZIP_SIZE_MB * 1024 * 1024) {
@@ -104,19 +102,7 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
             }, 413)
           }
 
-          // Deduplicate filenames with human-readable suffixes like (2), (3)
-          if (zipFiles[name]) {
-            const originalName = name
-            const parts = originalName.split('.')
-            const ext = parts.length > 1 ? `.${parts.pop()}` : ''
-            const baseName = parts.join('.')
-            let counter = 2
-            while (zipFiles[name]) {
-              name = `${baseName} (${counter})${ext}`
-              counter++
-            }
-          }
-          zipFiles[name] = new Uint8Array(fileBytes)
+          zip.add(name, new Uint8Array(fileBytes), file.id)
         } else {
           // File blob missing from KV (TTL expired or propagation lag)
           missingFiles.push(file.fileName)
@@ -138,9 +124,6 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
           }
         }
 
-        const cleanBase = (name || 'file').split(/[/\\]/).pop() || 'file'
-        name = cleanBase.replace(/[^a-zA-Z0-9_.-]/g, '_')
-
         totalFileSize = fileBytes.byteLength
         if (totalFileSize > MAX_ZIP_SIZE_MB * 1024 * 1024) {
           return c.json({ 
@@ -150,7 +133,7 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
             limit: MAX_ZIP_SIZE_MB * 1024 * 1024
           }, 413)
         }
-        zipFiles[name] = new Uint8Array(fileBytes)
+        zip.add(name, new Uint8Array(fileBytes))
       } else if (entry.fileName) {
         missingFiles.push(entry.fileName)
         console.error(`ZIP: Missing legacy file blob for ${slug} (${entry.fileName})`)
@@ -169,16 +152,16 @@ export async function handleReadZip(c: Context<{ Bindings: Env }>) {
       '',
       `Total missing: ${missingFiles.length} file(s)`,
       '',
-      'Note: Files auto-delete after 48 hours regardless of entry expiration.',
+      'Note: Files are deleted 2 hours after upload, whatever the expiry of the clip.',
     ].join('\n')
-    zipFiles['MISSING_FILES.txt'] = strToU8(manifest)
+    zip.add('MISSING_FILES.txt', strToU8(manifest))
   }
 
-  if (Object.keys(zipFiles).length === 0) {
+  if (zip.size === 0) {
     return c.text('No content to zip', 404)
   }
 
-  const zipped = zipSync(zipFiles)
+  const zipped = zip.build()
 
   return new Response(zipped, {
     headers: {

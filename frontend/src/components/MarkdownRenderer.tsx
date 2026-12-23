@@ -3,6 +3,7 @@ import { marked, Renderer } from 'marked'
 import markedKatex from 'marked-katex-extension'
 import DOMPurify from 'dompurify'
 import Prism from 'prismjs'
+import { normalizeMathAndText } from '../lib/mathText'
 import 'katex/dist/katex.min.css'
 import 'prismjs/themes/prism-tomorrow.css'
 
@@ -42,84 +43,6 @@ import 'prismjs/components/prism-markdown'
 import 'prismjs/components/prism-latex'
 import 'prismjs/components/prism-ini'
 
-// ── Math normalization helper (handles LaTeX exports from ChatGPT/Claude/Obsidian) ──
-function normalizeMathAndText(text: string): string {
-  if (!text) return ''
-
-  // STEP 1: Convert multi-line $$ ... $$ to single line (preserving \\ and spaces)
-  // This prevents breaks:true from inserting <br> tags inside math
-  // Replace newlines with spaces, preserving LaTeX commands like \\ for matrices
-  let res = text.replace(/\$\$\s*\n([\s\S]+?)\n\s*\$\$/g, (_, mathContent) => {
-    // Replace newlines with spaces, but keep everything else intact
-    // This preserves \\ for matrix line breaks
-    const singleLine = mathContent.replace(/\r?\n/g, ' ').trim()
-    // Add blank lines before and after to ensure block-level treatment
-    return `\n\n$$${singleLine}$$\n\n`
-  })
-
-  // STEP 2: Convert standard LaTeX \[ ... \] to $$ ... $$ (but NOT escaped \[ \])
-  // Only convert if NOT preceded by backslash escape
-  res = res.replace(/(?<!\\)\\\[([\s\S]*?)\\\]/g, (_, m) => `\n\n$$${m.trim()}$$\n\n`)
-
-  // STEP 3: Convert standard LaTeX \( ... \) to $ ... $
-  res = res.replace(/\\\(([\s\S]*?)\\\)/g, (_, m) => `$${m.trim()}$`)
-
-  // STEP 4: Handle escaped \[ and \] - convert to literal brackets (fixes Issue #10)
-  res = res.replace(/\\\\\[/g, '[').replace(/\\\\\]/g, ']')
-
-  // STEP 5: Line-by-line bracket matcher for [ \n math \n ] (matrices, equations)
-  const lines = res.split(/\r?\n/)
-  const result: string[] = []
-  let inBracketMath = false
-  let bracketBuffer: string[] = []
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-    const trimmed = line.trim()
-
-    if (!inBracketMath && trimmed === '[') {
-      inBracketMath = true
-      bracketBuffer = []
-      continue
-    }
-
-    if (inBracketMath && trimmed === ']') {
-      inBracketMath = false
-      const mathContent = bracketBuffer.join('\n').trim()
-      // If it contains LaTeX commands or equation symbols, wrap in $$ ... $$
-      if (
-        mathContent.includes('\\') ||
-        mathContent.includes('=') ||
-        mathContent.includes('+') ||
-        mathContent.includes('-') ||
-        mathContent.includes('*') ||
-        mathContent.includes('^')
-      ) {
-        result.push(`\n$$${mathContent}$$\n`)
-      } else {
-        result.push('[')
-        result.push(...bracketBuffer)
-        result.push(']')
-      }
-      bracketBuffer = []
-      continue
-    }
-
-    if (inBracketMath) {
-      bracketBuffer.push(line)
-    } else {
-      result.push(line)
-    }
-  }
-
-  if (inBracketMath) {
-    result.push('[')
-    result.push(...bracketBuffer)
-  }
-
-  return result.join('\n')
-}
-
 // ── Configure custom renderer ────────────────────────────────────────────────
 const renderer = new Renderer()
 
@@ -141,7 +64,8 @@ renderer.code = ({ text, lang }: { text: string; lang?: string }) => {
     highlighted = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   }
 
-  const langLabel = (normalizedLang || 'code').toUpperCase()
+  // The label comes from the paste, so it is text, never markup
+  const langLabel = (normalizedLang || 'code').toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
   return `<div class="code-block-container"><div class="code-block-header"><span class="code-block-lang">${langLabel}</span><button type="button" class="code-copy-btn" title="Copy code" aria-label="Copy code"><svg class="code-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><svg class="code-copied-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="code-copy-label">Copy</span></button></div><pre class="language-${language}"><code class="language-${language}">${highlighted}</code></pre></div>`
 }

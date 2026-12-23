@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
-    "hono": "^4.6.0",
+    "hono": "^4.13.28",
     "nanoid": "^5.0.7"
   },
   "devDependencies": {

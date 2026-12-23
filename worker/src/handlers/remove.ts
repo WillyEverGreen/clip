@@ -4,7 +4,7 @@ import { getEntry, deleteEntry } from '../lib/kv'
 import { verifyCode } from '../lib/crypto'
 import { log } from '../lib/logger'
 import { checkRateLimit, getClientIp } from '../lib/rateLimit'
-import { notifyRoom } from '../lib/notify'
+import { dropRoomCopy, notifyRoom } from '../lib/notify'
 import { releaseUpload } from './big'
 
 export async function handleRemove(c: Context<{ Bindings: Env }>) {
@@ -21,15 +21,15 @@ export async function handleRemove(c: Context<{ Bindings: Env }>) {
     })
   }
 
-  let body: { editCode?: string }
+  let body: { editCode?: unknown } | null
   try {
     body = await c.req.json()
   } catch {
     return c.json({ error: 'invalid_json' }, 400)
   }
 
-  const { editCode } = body
-  if (!editCode) return c.json({ error: 'wrong_edit_code' }, 403)
+  const editCode = body?.editCode
+  if (typeof editCode !== 'string' || !editCode) return c.json({ error: 'wrong_edit_code' }, 403)
 
   const entry = await getEntry(c.env.PASTE_KV, slug)
   if (!entry) return c.json({ error: 'not_found' }, 404)
@@ -54,6 +54,8 @@ export async function handleRemove(c: Context<{ Bindings: Env }>) {
   await deleteEntry(c.env.PASTE_KV, slug)
 
   c.executionCtx?.waitUntil(notifyRoom(c.env, slug))
+  // A Live Pad nobody has edited is only a copy of this clip: deleting the clip deletes the copy too
+  c.executionCtx?.waitUntil(dropRoomCopy(c.env, slug))
   await log('entry.deleted', { slug }, c.env)
   return c.json({ success: true })
 }

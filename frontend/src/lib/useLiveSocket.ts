@@ -190,6 +190,7 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
 
               case 'auth_error':
                 setAuthError(data.message || 'Incorrect password')
+                setIsAuthenticated(false)
                 currentPasswordRef.current = null
                 if (slug) {
                   sessionStorage.removeItem('clip_live_pass_' + slug)
@@ -203,6 +204,12 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
                   const cachedPass = currentPasswordRef.current || sessionStorage.getItem('clip_live_pass_' + slug)
                   if (!cachedPass) {
                     setIsAuthenticated(false)
+                  } else if (data.salt) {
+                    // A new password signs every connection out. Sign back in, or edits would go nowhere;
+                    // whoever only knows the old password gets the unlock screen instead.
+                    computeAuthHash(cachedPass, data.salt).then(hash => {
+                      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'auth', hash }))
+                    })
                   }
                 } else {
                   setIsProtected(false)
@@ -399,8 +406,11 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
       destroyedRef.current = true
       if (retryTimer) clearTimeout(retryTimer)
       if (pingTimer) clearInterval(pingTimer)
-      if (wsRef.current) {
-        wsRef.current.close()
+      const old = wsRef.current
+      if (old) {
+        // Its close event arrives after the next room has started; it must not reconnect this one into it
+        old.onopen = old.onmessage = old.onclose = old.onerror = null
+        old.close()
         wsRef.current = null
       }
     }
@@ -459,6 +469,13 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
       hash,
     }))
   }, [salt, slug])
+
+  /** The password this page is about to set, known before the server announces the change. Returns the previous one. */
+  const expectPassword = useCallback((password: string | null): string | null => {
+    const before = currentPasswordRef.current
+    currentPasswordRef.current = password
+    return before
+  }, [])
 
   // The user typed: update the editor right away and let the sync engine decide what to send
   const sendText = useCallback((newText: string) => {
@@ -525,6 +542,7 @@ export function useLiveSocket(slug: string | undefined, options: LiveSocketOptio
     salt,
     authError,
     authenticate,
+    expectPassword,
     remoteUpdateTrigger,
     sendText,
     addLocalFile,

@@ -12,7 +12,8 @@ import { DurableObject } from 'cloudflare:workers'
 import type { Env, FileItem } from '../lib/types'
 import { getEntry } from '../lib/kv'
 import { hashCode } from '../lib/crypto'
-import { OtServerDoc, mapPos, hashText, type Op } from '../lib/ot'
+import { isLiveFileId } from '../lib/files'
+import { OtServerDoc, mapPos, hashText, MAX_DOC_CHARS, type Op } from '../lib/ot'
 
 const MAX_NAME_CHARS = 24
 /** How long the doc must be quiet before clients are asked to verify they match the server. */
@@ -24,6 +25,36 @@ const STALE_SWEEP_MS = 30_000
 const PERSIST_DELAY_MS = 500
 /** A viewer that cannot take a message within this long is dropped instead of holding up the rest. */
 const SSE_WRITE_TIMEOUT_MS = 3000
+
+const ROOM_TTL_MS = 24 * 3600 * 1000
+/** Pad files are stored for 24 hours, and a clip's own files for 2 (see FILE_TTL_SECONDS). */
+const LIVE_FILE_TTL_MS = 24 * 3600 * 1000
+const CLIP_FILE_TTL_MS = 2 * 3600 * 1000
+/** While somebody still has the pad open, look again this much later instead of clearing it under them. */
+/**
+ * One stored value may hold at most 2 MB, and a pad can be bigger, so long text is kept in pieces. A character
+ * takes up to 2 bytes, so a piece is at most 512 KB.
+ */
+const TEXT_PIECE_CHARS = 256 * 1024
+const ALARM_EXTEND_MS = 3600 * 1000
+const MAX_SEED_FILES = 100
+
+/** File entries come from clients: keep only well-formed ones, and only the fields a file has. */
+function cleanFiles(value: unknown): FileItem[] {
+  if (!Array.isArray(value)) return []
+  const out: FileItem[] = []
+  for (const raw of value.slice(0, MAX_SEED_FILES)) {
+    const f = raw as Partial<FileItem> | null
+    if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id || f.id.length > 128 || typeof f.fileName !== 'string') continue
+    out.push({
+      id: f.id,
+      fileName: f.fileName.slice(0, 1024),
+      fileMime: typeof f.fileMime === 'string' ? f.fileMime.slice(0, 200) : 'application/octet-stream',
+      fileSize: typeof f.fileSize === 'number' && Number.isFinite(f.fileSize) && f.fileSize >= 0 ? f.fileSize : 0,
+    })
+  }
+  return out
+}
 
 interface PresenceInfo {
   name: string
@@ -95,6 +126,14 @@ export class ClipRoom extends DurableObject<Env> {
   private createdAt: number = 0
   private updatedAt: number = 0
   private expiresAt: number = 0
+  /** Set while the room is just a copy of a clip that nobody has changed: it goes when the clip goes. */
+  private copyOf: { expiresAt: number } | null = null
+  /** Somebody has worked in this room, so an empty pad is empty on purpose and is not refilled from the clip. */
+  private touched = false
+  /** When files that belong to a clip (rather than to this pad) stop existing. */
+  private clipFilesUntil: number = 0
+  /** The text pieces in storage, so typing in a big pad rewrites only the pieces that changed. */
+  private savedPieces: string[] = []
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env)
@@ -102,11 +141,15 @@ export class ClipRoom extends DurableObject<Env> {
       try {
         const saved = await this.ctx.storage.get<{
           text: string
+          textPieces?: number
           files: FileItem[]
           expiresAt?: number
           createdAt?: number
           updatedAt?: number
           slug?: string
+          copyOf?: { expiresAt: number } | null
+          touched?: boolean
+          clipFilesUntil?: number
         }>('live_state')
         if (saved) {
           if (saved.expiresAt && Date.now() > saved.expiresAt) {
@@ -116,11 +159,17 @@ export class ClipRoom extends DurableObject<Env> {
             this.currentFiles = []
             this.roomSecurity = { isProtected: false }
           } else {
-            this.currentText = saved.text || ''
+            for (let i = 0; i < (saved.textPieces ?? 0); i++) {
+              this.savedPieces.push(await this.ctx.storage.get<string>(`live_text:${i}`) ?? '')
+            }
+            this.currentText = saved.text || this.savedPieces.join('')
             this.currentFiles = saved.files || []
             this.createdAt = saved.createdAt || 0
             this.updatedAt = saved.updatedAt || 0
             this.expiresAt = saved.expiresAt || 0
+            this.copyOf = saved.copyOf ?? null
+            this.touched = !!saved.touched
+            this.clipFilesUntil = saved.clipFilesUntil || (saved.updatedAt || 0) + CLIP_FILE_TTL_MS
             if (saved.slug) this.slug = saved.slug
           }
         }
@@ -150,13 +199,14 @@ export class ClipRoom extends DurableObject<Env> {
           ws.close(1000, 'Room terminated')
         } catch { /* ignore */ }
       }
+      // The closing sockets and a pending save must not write the room back afterwards
       this.sockets.clear()
       this.authenticatedSockets.clear()
       this.clientMap.clear()
       this.socketToClient.clear()
-      this.currentText = ''
-      this.currentFiles = []
-      this.roomSecurity = { isProtected: false }
+      this.otSockets.clear()
+      this.presence.clear()
+      this.resetRoom()
       try {
         await this.ctx.storage.deleteAll()
       } catch { /* ignore */ }
@@ -294,6 +344,8 @@ export class ClipRoom extends DurableObject<Env> {
       })
 
       const cleanup = () => {
+        // Already gone: close and error can both fire, and a terminated room has dropped everyone itself
+        if (!this.clientMap.has(clientId)) return
         this.sockets.delete(server)
         this.authenticatedSockets.delete(server)
         this.clientMap.delete(clientId)
@@ -331,6 +383,7 @@ export class ClipRoom extends DurableObject<Env> {
 
     // ── GET /room/:slug/live-state — get current live state ────────────────
     if (request.method === 'GET' && url.pathname.includes('/live-state')) {
+      this.dropExpiredFiles()
       const isProt = !!this.roomSecurity?.isProtected
       const now = Date.now()
       const hasActivity = (this.createdAt > 0) || (this.currentText.length > 0) || (this.currentFiles.length > 0) || (this.sockets.size > 0) || isProt
@@ -393,6 +446,7 @@ export class ClipRoom extends DurableObject<Env> {
         }), { status: 401, headers: { 'Content-Type': 'application/json' } })
       }
 
+      this.dropExpiredFiles()
       const now = Date.now()
       const effectiveCreatedAt = this.createdAt || now
       const effectiveUpdatedAt = this.updatedAt || now
@@ -451,14 +505,27 @@ export class ClipRoom extends DurableObject<Env> {
           }
         }
 
+        // A lock without a password hash could never be opened again
+        const usable = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256
+        if (body.isProtected && !usable(body.authHash) && !usable(body.newHash)) {
+          return new Response(JSON.stringify({ error: 'invalid_security_payload', message: 'A password hash is required to lock a room' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (body.salt !== undefined && !usable(body.salt)) {
+          return new Response(JSON.stringify({ error: 'invalid_security_payload' }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+        }
+
         const effectiveSalt = body.salt || this.roomSecurity?.salt || crypto.randomUUID().replace(/-/g, '').slice(0, 16)
         const effectiveAuthHash = body.authHash || body.newHash
 
         this.roomSecurity = {
           isProtected: !!body.isProtected,
           salt: effectiveSalt,
-          authHash: effectiveAuthHash,
+          authHash: body.isProtected ? effectiveAuthHash : undefined,
         }
+        this.copyOf = null
         await this.ctx.storage.put('room_security', this.roomSecurity)
         await this.persistLiveState()
 
@@ -489,22 +556,30 @@ export class ClipRoom extends DurableObject<Env> {
     // ── POST /room/:slug/seed — seed room from static KV clip if empty ─────
     if (request.method === 'POST' && url.pathname.includes('/seed')) {
       try {
-        const body = await request.json() as { text?: string; files?: FileItem[]; security?: RoomSecurity }
+        const body = (await request.json() ?? {}) as { text?: unknown; files?: unknown; copyOf?: { expiresAt: number }; filesExpireAt?: number }
+        const wasEmpty = !this.currentText && this.currentFiles.length === 0
+        if (body.copyOf && this.touched) {
+          return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } })
+        }
+        const files = cleanFiles(body.files)
         let changed = false
-        if (!this.currentText && body.text) {
+        if (!this.currentText && typeof body.text === 'string' && body.text) {
+          if (body.text.length > MAX_DOC_CHARS) return new Response(JSON.stringify({ error: 'text_too_large' }), { status: 400 })
           this.currentText = body.text
           changed = true
           this.broadcastResync()
         }
-        if (this.currentFiles.length === 0 && Array.isArray(body.files) && body.files.length > 0) {
-          this.currentFiles = body.files
+        if (this.currentFiles.length === 0 && files.length > 0) {
+          this.currentFiles = files
+          this.clipFilesUntil = body.filesExpireAt || Date.now() + CLIP_FILE_TTL_MS
           changed = true
+          // Somebody may have connected before the files were known
+          for (const file of files) this.broadcastWebsocket({ type: 'file_added', file })
         }
-        if (body.security && !this.roomSecurity.isProtected) {
-          this.roomSecurity = body.security
-          await this.ctx.storage.put('room_security', this.roomSecurity)
-        }
-        if (changed || body.security) {
+        // Opening /live/<clip> makes a copy; someone choosing to host the clip makes it a room of its own
+        const copyOf = wasEmpty && body.copyOf ? { expiresAt: body.copyOf.expiresAt } : body.copyOf ? this.copyOf : null
+        if (changed || copyOf !== this.copyOf) {
+          this.copyOf = copyOf
           await this.persistLiveState()
         }
         return new Response(JSON.stringify({ ok: true }), {
@@ -521,6 +596,7 @@ export class ClipRoom extends DurableObject<Env> {
         const body = await request.json() as { text?: string }
         const raw = typeof body?.text === 'string' ? body.text.trim() : ''
         if (!raw) return new Response(JSON.stringify({ error: 'empty_text' }), { status: 400 })
+        this.markTouched()
         const inserted = this.currentText.trim() ? `\n\n${raw}` : raw
         const pos = this.currentText.length
         const res = this.doc.submit({ s: pos, e: pos, x: inserted }, this.doc.version)
@@ -539,15 +615,17 @@ export class ClipRoom extends DurableObject<Env> {
     if (request.method === 'POST' && url.pathname.endsWith('/live-file')) {
       try {
         const body = await request.json() as { file: FileItem }
-        if (body?.file) {
+        const [file] = cleanFiles([body?.file])
+        if (file) {
+          this.markTouched()
           // Avoid duplicates
-          this.currentFiles = this.currentFiles.filter(f => f.id !== body.file.id)
-          this.currentFiles.push(body.file)
+          this.currentFiles = this.currentFiles.filter(f => f.id !== file.id)
+          this.currentFiles.push(file)
           await this.persistLiveState()
           // Broadcast to all active Live Pad sockets
           this.broadcastWebsocket({
             type: 'file_added',
-            file: body.file,
+            file,
           })
         }
       } catch { /* ignore */ }
@@ -556,8 +634,9 @@ export class ClipRoom extends DurableObject<Env> {
 
     // ── DELETE /room/:slug/live-file/:fileId — file removed from Live Pad ───
     if (request.method === 'DELETE' && url.pathname.includes('/live-file/')) {
-      const fileId = url.pathname.split('/live-file/')[1] ?? ''
+      const fileId = decodeURIComponent(url.pathname.split('/live-file/')[1] ?? '')
       if (fileId) {
+        this.markTouched()
         this.currentFiles = this.currentFiles.filter(f => f.id !== fileId)
         await this.persistLiveState()
         this.broadcastWebsocket({
@@ -574,6 +653,7 @@ export class ClipRoom extends DurableObject<Env> {
         const body = await request.json() as { fileIds: string[] }
         if (Array.isArray(body?.fileIds) && body.fileIds.length > 0) {
           const idSet = new Set(body.fileIds)
+          this.markTouched()
           this.currentFiles = this.currentFiles.filter(f => !idSet.has(f.id))
           await this.persistLiveState()
           this.broadcastWebsocket({
@@ -582,6 +662,12 @@ export class ClipRoom extends DurableObject<Env> {
           })
         }
       } catch { /* ignore */ }
+      return new Response('ok', { status: 200 })
+    }
+
+    // ── POST /room/:slug/drop-copy — the clip was deleted, so an untouched copy goes too ──
+    if (request.method === 'POST' && url.pathname.endsWith('/drop-copy')) {
+      if (this.copyOf) await this.clearRoom()
       return new Response('ok', { status: 200 })
     }
 
@@ -629,6 +715,7 @@ export class ClipRoom extends DurableObject<Env> {
   // ── Live Pad text sync (operational transform) ────────────────────────────
 
   private buildInit(ws: WebSocket, clientId: string, since: number): string {
+    this.dropExpiredFiles()
     const base = {
       type: 'init',
       text: this.currentText,
@@ -689,6 +776,7 @@ export class ClipRoom extends DurableObject<Env> {
         info.end = mapPos(info.end, op)
       }
     }
+    this.markTouched()
     this.schedulePersist()
     for (const { op, version } of applied) {
       this.broadcastWebsocket(
@@ -793,8 +881,9 @@ export class ClipRoom extends DurableObject<Env> {
     for (const ws of this.sockets) {
       if (ws === excludeWs) continue
       if (only && !only(ws)) continue
-      // If room is protected, only broadcast sensitive updates (text, files) to authenticated peers
-      if (this.roomSecurity.isProtected && !this.authenticatedSockets.has(ws) && msgObj.type !== 'peers') {
+      // If room is protected, only broadcast sensitive updates (text, files) to authenticated peers.
+      // A password change signs everyone out, and they must hear about it to sign back in
+      if (this.roomSecurity.isProtected && !this.authenticatedSockets.has(ws) && msgObj.type !== 'peers' && msgObj.type !== 'security_updated') {
         continue
       }
       try {
@@ -854,17 +943,34 @@ export class ClipRoom extends DurableObject<Env> {
     const now = Date.now()
     if (!this.createdAt) this.createdAt = now
     this.updatedAt = now
-    this.expiresAt = now + 24 * 3600 * 1000
+    this.expiresAt = Math.min(now + ROOM_TTL_MS, this.copyOf?.expiresAt ?? Infinity)
+    this.dropExpiredFiles()
 
     try {
-      await this.ctx.storage.put('live_state', {
+      const text = this.currentText
+      const pieces: string[] = []
+      if (text.length > TEXT_PIECE_CHARS) {
+        for (let i = 0; i < text.length; i += TEXT_PIECE_CHARS) pieces.push(text.slice(i, i + TEXT_PIECE_CHARS))
+      }
+      const changed: Record<string, unknown> = {}
+      pieces.forEach((piece, i) => { if (piece !== this.savedPieces[i]) changed[`live_text:${i}`] = piece })
+      const unused = this.savedPieces.slice(pieces.length).map((_, i) => `live_text:${pieces.length + i}`)
+      this.savedPieces = pieces
+      changed.live_state = {
         slug: this.slug,
-        text: this.currentText,
+        text: pieces.length ? '' : text,
+        textPieces: pieces.length,
         files: this.currentFiles,
         createdAt: this.createdAt,
         updatedAt: this.updatedAt,
         expiresAt: this.expiresAt,
-      })
+        copyOf: this.copyOf,
+        touched: this.touched,
+        clipFilesUntil: this.clipFilesUntil,
+      }
+      // One call, so the pieces and the state that describes them are stored together
+      await this.ctx.storage.put(changed)
+      if (unused.length) await this.ctx.storage.delete(unused)
       await this.ctx.storage.setAlarm(this.expiresAt)
 
       // Sync room index to KV with metadata so admin listing is instant
@@ -886,21 +992,66 @@ export class ClipRoom extends DurableObject<Env> {
           metadata: meta,
         })
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      this.savedPieces = [] // unknown what was stored: write everything next time
+      console.error('live pad save failed:', err)
+    }
   }
 
-  async alarm(): Promise<void> {
+  /** Somebody changed the room: it is no longer a copy of a clip. */
+  private markTouched() {
+    this.touched = true
+    this.copyOf = null
+  }
+
+  /** Files whose bytes no longer exist must not be listed (or count towards the room's limits). */
+  private dropExpiredFiles() {
+    const now = Date.now()
+    this.currentFiles = this.currentFiles.filter(f =>
+      isLiveFileId(f.id) ? now - Number(f.id.split('_')[1]) < LIVE_FILE_TTL_MS : now < this.clipFilesUntil)
+  }
+
+  /** Back to a room that was never used. In memory only; callers clear the storage. */
+  private resetRoom() {
+    for (const timer of [this.persistTimer, this.checkTimer]) if (timer) clearTimeout(timer)
+    this.persistTimer = null
+    this.checkTimer = null
+    this.currentText = ''
+    this.currentFiles = []
+    this.roomSecurity = { isProtected: false }
+    this.copyOf = null
+    this.touched = false
+    this.savedPieces = []
+    this.createdAt = 0
+    this.updatedAt = 0
+    this.expiresAt = 0
+  }
+
+  /** Empties the room and tells whoever is still connected. */
+  private async clearRoom() {
+    const fileIds = this.currentFiles.map(f => f.id)
+    this.resetRoom()
     try {
+      await this.ctx.storage.deleteAll()
       if (this.slug && this.env.PASTE_KV) {
         await this.env.PASTE_KV.delete(`live_room:${this.slug}`)
         await this.env.PASTE_KV.delete(`live:reserved:${this.slug}`)
       }
-      await this.ctx.storage.deleteAll()
     } catch { /* ignore */ }
-    this.currentText = ''
-    this.currentFiles = []
-    this.roomSecurity = { isProtected: false }
-    this.authenticatedSockets.clear()
+    this.broadcastResync()
+    if (fileIds.length > 0) this.broadcastWebsocket({ type: 'files_removed', fileIds })
+  }
+
+  async alarm(): Promise<void> {
+    // Somebody still has the pad open: it is in use even if nobody has typed for a day
+    if (this.sockets.size > 0 && !this.copyOf) {
+      this.expiresAt = Date.now() + ALARM_EXTEND_MS
+      const saved = await this.ctx.storage.get<object>('live_state')
+      if (saved) await this.ctx.storage.put('live_state', { ...saved, expiresAt: this.expiresAt })
+      await this.ctx.storage.setAlarm(this.expiresAt)
+      return
+    }
+    await this.clearRoom()
   }
 
   private encode(text: string): Uint8Array {

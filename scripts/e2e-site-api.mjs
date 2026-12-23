@@ -523,7 +523,9 @@ await test('live pad password: set, change with the current hash, refuse without
   const salt = (await (await fetch(`${API}/api/live/${slug}`)).json()).salt
   assert.equal(salt, 'salt-a')
   // The worker lets an empty room be reset without a password, so put content in it first
-  await fetch(`${API}/api/live/${slug}/seed`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'locked content' }) })
+  const seed = (headers) => fetch(`${API}/api/live/${slug}/seed`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ text: 'locked content' }) })
+  assert.equal((await seed({})).status, 401, 'a locked room takes no content without its password')
+  assert.equal((await seed({ 'x-password': 'first-pass' })).status, 200)
   const refused = await set({ isProtected: true, salt: 'salt-b', authHash: h('second-pass', 'salt-b'), currentHash: h('not-the-pass', 'salt-a') })
   assert.equal(refused.status, 403)
   const changed = await set({ isProtected: true, salt: 'salt-b', authHash: h('second-pass', 'salt-b'), currentHash: h('first-pass', 'salt-a') })

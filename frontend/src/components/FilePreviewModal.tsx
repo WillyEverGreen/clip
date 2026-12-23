@@ -286,6 +286,34 @@ export default function FilePreviewModal({
     }
   }, [file, isZip])
 
+  // PDFs open from a local copy: the download link is sent as an attachment and refuses to be framed
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null)
+  const [pdfError, setPdfError] = useState(false)
+  useEffect(() => {
+    setPdfUrl(null)
+    setPdfError(false)
+    if (!file || !isPdf) return
+    if (file.blob) {
+      setPdfUrl(file.url)
+      return
+    }
+    const ctrl = new AbortController()
+    let objectUrl: string | null = null
+    fetch(file.url, { signal: ctrl.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = await res.arrayBuffer()
+        if (ctrl.signal.aborted) return
+        objectUrl = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
+        setPdfUrl(objectUrl)
+      })
+      .catch(() => { if (!ctrl.signal.aborted) setPdfError(true) })
+    return () => {
+      ctrl.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [file, isPdf])
+
   // Keyboard navigation & controls listener
   useEffect(() => {
     if (!file) return
@@ -960,7 +988,7 @@ export default function FilePreviewModal({
               >
                 <span>Viewing PDF Document</span>
                 <a
-                  href={file.url}
+                  href={pdfUrl ?? file.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -974,8 +1002,13 @@ export default function FilePreviewModal({
                   Open in new tab <ExternalLink size={12} />
                 </a>
               </div>
-              <iframe
-                src={file.url}
+              {!pdfUrl && (
+                <p style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  {pdfError ? 'This PDF could not be loaded. Try downloading it instead.' : 'Loading PDF…'}
+                </p>
+              )}
+              {pdfUrl && <iframe
+                src={pdfUrl}
                 title={file.name}
                 style={{
                   width: '100%',
@@ -983,7 +1016,7 @@ export default function FilePreviewModal({
                   border: 'none',
                   background: '#ffffff',
                 }}
-              />
+              />}
             </div>
           )}
 

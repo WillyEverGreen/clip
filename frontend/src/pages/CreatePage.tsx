@@ -174,6 +174,7 @@ export default function CreatePage() {
     internal_error:      'Something went wrong on our side. Please try again.',
     unauthorized:        'You need the room password to do that.',
     wrong_edit_code:     'Wrong edit code for that URL.',
+    invalid_ttl:         'That expiry is not available. Please choose another.',
     cannot_append_encrypted_text: 'That link is password-encrypted. Open its Edit page to update encrypted text.',
     room_storage_limit_exceeded: 'This LivePad is full (100 MB or 30 files). Remove a file to add another.',
   }
@@ -235,8 +236,10 @@ export default function CreatePage() {
             await seedLiveRoom(cleanSlug, content.trim())
           }
         }
+        // A locked pad only holds files encrypted with its password, like the ones added from the pad itself
+        const roomPass = existingLive?.isProtected ? (livePass ?? sessionStorage.getItem('clip_live_pass_' + cleanSlug) ?? '') : ''
         for (const f of files) {
-          await uploadLiveFile(cleanSlug, f, (pct) => setUploadProgress(pct), livePass)
+          await uploadLiveFile(cleanSlug, roomPass ? await encryptFile(f, roomPass) : f, (pct) => setUploadProgress(pct), livePass)
         }
         if (livePass) sessionStorage.setItem('clip_live_pass_' + cleanSlug, livePass)
         navigate(`/live/${cleanSlug}`)
@@ -459,10 +462,7 @@ export default function CreatePage() {
         // Text typed before switching to Files (or before pasting a photo) is saved as the clip's note
         if (content.trim()) form.append('content', content)
       }
-      filesToUpload.forEach((f) => {
-        form.append('files', f)
-        form.append('file', f)
-      })
+      filesToUpload.forEach((f) => form.append('files', f))
     }
 
     setLoading(true)

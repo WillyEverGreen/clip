@@ -58,7 +58,8 @@ export function cleanFileName(raw: unknown): string {
   const s = typeof raw === 'string' ? raw : ''
   // eslint-disable-next-line no-control-regex
   const base = s.replace(/[\u0000-\u001f\u007f]/g, '').split(/[\\/]/).pop()!.trim()
-  const trimmed = base.replace(/^\.+/, '').slice(0, 150)
+  // Half an emoji (from cutting the name, or sent that way) cannot be put in a download link, so drop it
+  const trimmed = base.replace(/^\.+/, '').slice(0, 150).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
   return trimmed || 'file'
 }
 

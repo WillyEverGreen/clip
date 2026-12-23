@@ -234,6 +234,15 @@ export class AnalyticsStore extends DurableObject<Env> {
     return res.rowsWritten ?? 0
   }
 
+  /** Run on a schedule: days that leave the 30-day window are summed up, then their raw views are deleted. */
+  async maintain(now: Date = new Date()): Promise<{ rolledUp: number }> {
+    const cutoff = new Date(now.getTime() - 30 * 86400 * 1000).toISOString().slice(0, 10)
+    const days = this.sql.exec<{ date: string }>(`SELECT DISTINCT date FROM views WHERE date < ?`, cutoff).toArray()
+    for (const { date } of days) await this.rollup(String(date))
+    if (days.length) await this.prune(30, now)
+    return { rolledUp: days.length }
+  }
+
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url)
     const pathname = url.pathname

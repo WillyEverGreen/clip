@@ -7,12 +7,14 @@ import { validateMime } from '../lib/mime'
 import { log } from '../lib/logger'
 import { notifyRoom } from '../lib/notify'
 import { normalizeNewlines } from '../lib/text'
+import { collectFiles, stringField, textField } from '../lib/files'
 import { BIG_MAX_BYTES, BIG_MAX_FILES, FILE_TTL_SECONDS } from '../lib/big'
 import { claimUpload, releaseUpload, removeUploadFiles } from './big'
 import { bundleFromRecord, bundleTotals, pruneExpiredBundles } from '../lib/bundles'
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const MAX_FILE_BYTES = 25 * 1024 * 1024
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024
 
 export async function handleUpdate(c: Context<{ Bindings: Env }>) {
   try {
@@ -51,7 +53,7 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
       return c.json({ error: 'invalid_form' }, 400)
     }
 
-    const editCode = form.get('editCode') as string | null
+    const editCode = stringField(form, 'editCode')
 
     // ── Verify edit code ──────────────────────────────────────────────────────
     if (!editCode) return c.json({ error: 'wrong_edit_code' }, 403)
@@ -70,26 +72,54 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
       return c.json({ error: 'wrong_edit_code' }, 403)
     }
 
-    // ── Apply updates — preserve existing data by default ──────────────────────
+    // ── Work out the result first ──────────────────────────────────────────────
+    // Everything that can refuse the edit comes before anything is deleted, so a refused edit changes nothing.
     const updated: Entry = { ...entry, updatedAt: Date.now() }
+    const nowMs = Date.now()
+    const removeAll = stringField(form, 'removeFile') === 'true'
 
-    // 1. Text Content update
+    // 1. Text content
     if (form.has('content')) {
-      const content = normalizeNewlines(form.get('content') as string | null)
+      const content = normalizeNewlines(await textField(form, 'content'))
       if (content !== null) {
-        const byteLength = new TextEncoder().encode(content).length
-        if (byteLength > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
+        if (new TextEncoder().encode(content).length > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
         updated.content = content
       }
     }
 
-    // 2a. Files in the file bucket: drop expired ones, remove some or all, or add a new upload
-    for (const id of pruneExpiredBundles(updated)) c.executionCtx?.waitUntil(releaseUpload(c.env, id))
-    if (form.get('removeFile') === 'true' && updated.bundles?.length) {
-      for (const b of updated.bundles) await releaseUpload(c.env, b.id)
+    // 2. Which of the clip's own files stay
+    const rawKeep = form.getAll('keepFileIds') as string[]
+    const filesExpired = !!entry.fileExpiresAt && entry.fileExpiresAt <= nowMs
+    let retainedFiles: FileItem[] = []
+    if (entry.hasFile && !removeAll && !filesExpired) {
+      if (entry.files && entry.files.length > 0) {
+        retainedFiles = rawKeep.length > 0 ? entry.files.filter((f) => rawKeep.includes(f.id)) : [...entry.files]
+      } else if (entry.fileName && entry.fileSize && entry.fileMime) {
+        retainedFiles.push({ id: 'f_1', fileName: entry.fileName, fileMime: entry.fileMime, fileSize: entry.fileSize })
+      }
+    }
+    const droppedFiles = (entry.files ?? []).filter((f) => !retainedFiles.some((k) => k.id === f.id))
+
+    // 3. New files kept with the clip
+    const fileList = collectFiles(form)
+    let newFilesSize = 0
+    for (const f of fileList) {
+      if (f.size > MAX_FILE_BYTES) return c.json({ error: 'file_too_large' }, 400)
+      if (!(await validateMime(f))) return c.json({ error: 'mime_mismatch' }, 400)
+      newFilesSize += f.size
+    }
+    if (fileList.length > 0 && retainedFiles.reduce((acc, f) => acc + f.fileSize, 0) + newFilesSize > MAX_TOTAL_BYTES) {
+      return c.json({ error: 'file_too_large' }, 400)
+    }
+
+    // 4. Files in the file bucket: drop expired ones, remove some or all, or add a new upload
+    const releaseIds = pruneExpiredBundles(updated)
+    const trims: { id: string; ns: number[] }[] = []
+    if (removeAll && updated.bundles?.length) {
+      releaseIds.push(...updated.bundles.map((b) => b.id))
       updated.bundles = undefined
     }
-    const removeRaw = form.get('removeBundleFiles') as string | null
+    const removeRaw = stringField(form, 'removeBundleFiles')
     if (removeRaw && updated.bundles?.length) {
       let wanted: { id?: unknown; n?: unknown }[] = []
       try { wanted = JSON.parse(removeRaw) } catch { return c.json({ error: 'invalid_request' }, 400) }
@@ -98,17 +128,22 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
       for (const b of updated.bundles) {
         const ns = wanted.filter((w) => w?.id === b.id && typeof w.n === 'number').map((w) => w.n as number)
         if (ns.length === 0) { next.push(b); continue }
-        const left = await removeUploadFiles(c.env, b.id, ns)
         const files = b.files.filter((f) => !ns.includes(f.n))
-        if (left && files.length) next.push({ ...b, files })
+        if (files.length === 0) releaseIds.push(b.id)
+        else {
+          trims.push({ id: b.id, ns })
+          next.push({ ...b, files })
+        }
       }
       updated.bundles = next.length ? next : undefined
     }
-    const newBundleId = ((form.get('bundleId') as string | null) ?? '').trim()
+    const newBundleId = (stringField(form, 'bundleId') ?? '').trim()
     if (newBundleId) {
-      if (form.getAll('files').length || form.getAll('file').length) return c.json({ error: 'invalid_request' }, 400)
-      const until = Math.min(updated.isPermanent ? Number.MAX_SAFE_INTEGER : updated.expiresAt, Date.now() + FILE_TTL_SECONDS * 1000)
-      const claimed = await claimUpload(c.env, newBundleId, form.get('bundleToken') as string | null, slug, until)
+      if (fileList.length > 0) return c.json({ error: 'invalid_request' }, 400)
+      // Attaching the same upload again would list its files twice and push back their deletion
+      if (entry.bundles?.some((b) => b.id === newBundleId)) return c.json({ error: 'bundle_taken' }, 400)
+      const until = Math.min(updated.isPermanent ? Number.MAX_SAFE_INTEGER : updated.expiresAt, nowMs + FILE_TTL_SECONDS * 1000)
+      const claimed = await claimUpload(c.env, newBundleId, stringField(form, 'bundleToken'), slug, until)
       if ('error' in claimed) return c.json({ error: claimed.error }, claimed.error === 'bundle_forbidden' ? 403 : 400)
       const bundles = [...(updated.bundles ?? []), bundleFromRecord(claimed, until)]
       const totals = bundleTotals(bundles)
@@ -119,106 +154,33 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
       updated.bundles = bundles
     }
 
-    // 2. Existing File Handling (Retention or Removal)
-    let retainedFiles: FileItem[] = []
-    const rawKeep = form.getAll('keepFileIds') as string[]
-    const removeAll = form.get('removeFile') === 'true'
+    // ── Nothing can refuse the edit any more: store and delete ─────────────────
+    for (const t of trims) await removeUploadFiles(c.env, t.id, t.ns)
+    for (const id of releaseIds) await releaseUpload(c.env, id)
 
-    if (entry.hasFile && entry.files && entry.files.length > 0) {
-      if (removeAll) {
-        // Delete all existing files from KV
-        await deleteFileKV(c.env.PASTE_KV, slug)
-        for (const f of entry.files) {
-          await deleteFileKV(c.env.PASTE_KV, slug, f.id)
-        }
-      } else if (rawKeep.length > 0) {
-        // Delete only unkept files
-        for (const f of entry.files) {
-          if (rawKeep.includes(f.id)) {
-            retainedFiles.push(f)
-          } else {
-            await deleteFileKV(c.env.PASTE_KV, slug, f.id)
-          }
-        }
-      } else {
-        // Preserve all existing files by default
-        retainedFiles = [...entry.files]
-      }
-    } else if (entry.hasFile && !removeAll) {
-      if (entry.fileName && entry.fileSize && entry.fileMime) {
-        retainedFiles.push({
-          id: 'f_1',
-          fileName: entry.fileName,
-          fileMime: entry.fileMime,
-          fileSize: entry.fileSize,
-        })
-      }
-    }
-
-    const nowMs = Date.now()
-    if (retainedFiles.length > 0 && entry.fileExpiresAt && entry.fileExpiresAt <= nowMs) {
-      for (const f of retainedFiles) {
-        await deleteFileKV(c.env.PASTE_KV, slug, f.id)
-      }
-      await deleteFileKV(c.env.PASTE_KV, slug)
-      retainedFiles = []
-    }
-    const existingFileExpiry =
-      retainedFiles.length > 0 && entry.fileExpiresAt && entry.fileExpiresAt > nowMs
-        ? entry.fileExpiresAt
-        : undefined
     const sharedFileExpiresAt = Math.min(
       updated.expiresAt,
-      existingFileExpiry ?? nowMs + (FILE_TTL_SECONDS * 1000),
+      retainedFiles.length > 0 && entry.fileExpiresAt ? entry.fileExpiresAt : nowMs + (FILE_TTL_SECONDS * 1000),
     )
 
-    // 3. New File Uploads
-    const rawFiles = form.getAll('files')
-    const rawSingle = form.getAll('file')
-    const fileList: File[] = []
-
-    for (const item of [...rawFiles, ...rawSingle]) {
-      if (item && typeof item === 'object' && typeof (item as File).arrayBuffer === 'function' && (item as File).size > 0) {
-        const f = item as File
-        if (!fileList.some((ex) => ex.name === f.name && ex.size === f.size)) {
-          fileList.push(f)
-        }
-      }
-    }
+    for (const f of droppedFiles) await deleteFileKV(c.env.PASTE_KV, slug, f.id)
+    // file:<slug> is a copy of the first file: it must not outlive that file
+    const first = entry.files?.[0]
+    const firstKept = first ? retainedFiles.some((f) => f.id === first.id) : retainedFiles.length > 0
+    if (entry.hasFile && !firstKept) await deleteFileKV(c.env.PASTE_KV, slug)
 
     const newlyProcessedFiles: FileItem[] = []
-    if (fileList.length > 0) {
-      let newFilesSize = 0
-      for (const f of fileList) {
-        if (f.size > MAX_FILE_BYTES) return c.json({ error: 'file_too_large' }, 400)
-        if (!(await validateMime(f))) return c.json({ error: 'mime_mismatch' }, 400)
-        newFilesSize += f.size
-      }
-
-      const existingTotalSize = retainedFiles.reduce((acc, f) => acc + f.fileSize, 0)
-      if (existingTotalSize + newFilesSize > 50 * 1024 * 1024) {
-        return c.json({ error: 'file_too_large' }, 400)
-      }
-
-      const fileTtl = Math.max(60, Math.ceil((sharedFileExpiresAt - Date.now()) / 1000))
-
-      for (let i = 0; i < fileList.length; i++) {
-        const f = fileList[i]
-        const fileId = `f_${retainedFiles.length + i + 1}_${Date.now()}`
-        const fileBuffer = await f.arrayBuffer()
-
-        if (retainedFiles.length === 0 && i === 0) {
-          await putFileKV(c.env.PASTE_KV, slug, fileBuffer, fileTtl)
-        }
-        await putFileKV(c.env.PASTE_KV, slug, fileBuffer, fileTtl, fileId)
-
-        newlyProcessedFiles.push({
-          id: fileId,
-          fileName: f.name,
-          fileMime: f.type || 'application/octet-stream',
-          fileSize: f.size,
-        })
-      }
+    const fileTtl = Math.max(60, Math.ceil((sharedFileExpiresAt - nowMs) / 1000))
+    for (let i = 0; i < fileList.length; i++) {
+      const f = fileList[i]
+      const fileId = `f_${retainedFiles.length + i + 1}_${nowMs}`
+      await putFileKV(c.env.PASTE_KV, slug, await f.arrayBuffer(), fileTtl, fileId)
+      newlyProcessedFiles.push({
+        id: fileId,
+        fileName: f.name,
+        fileMime: f.type || 'application/octet-stream',
+        fileSize: f.size,
+      })
     }
 
     const combinedFiles = [...retainedFiles, ...newlyProcessedFiles]
@@ -229,13 +191,7 @@ export async function handleUpdate(c: Context<{ Bindings: Env }>) {
       updated.fileMime  = combinedFiles[0].fileMime
       updated.fileSize  = combinedFiles.reduce((acc, f) => acc + f.fileSize, 0)
       updated.files     = combinedFiles
-      
       updated.fileExpiresAt = sharedFileExpiresAt
-
-      if (!updated.content) {
-        // A files-only clip lasts as long as its last file
-        updated.expiresAt = Math.max(sharedFileExpiresAt, ...(updated.bundles ?? []).map((b) => b.expiresAt))
-      }
     } else {
       updated.hasFile  = false
       updated.fileName = undefined

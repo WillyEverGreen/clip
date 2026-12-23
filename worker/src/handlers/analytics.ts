@@ -17,7 +17,8 @@ import { getAdminAuthStatus } from './admin'
  * Sanitizes request paths to ensure private entry slugs are never stored in plain text.
  */
 export function sanitizePath(rawPath: string): string {
-  const p = (rawPath || '').split('?')[0].trim()
+  // Pages are also served with a trailing slash; both are the same page
+  const p = (rawPath || '').split(/[?#]/)[0].trim().replace(/(.)\/+$/, '$1')
   if ([
     '', '/', '/about', '/beam', '/live',
     '/guides', '/alternatives',
@@ -28,7 +29,7 @@ export function sanitizePath(rawPath: string): string {
     '/swisstransfer-alternative', '/pixeldrain-alternative', '/gofile-alternative',
     '/google-drive-alternative', '/dropbox-alternative',
   ].includes(p)) return p || '/'
-  if (p.startsWith('/guides/')) return p
+  if (/^\/guides\/[a-z0-9-]{1,80}$/.test(p)) return p
   if (p.startsWith('/live/')) return '/live/:slug'
   if (p.startsWith('/b/')) return '/b/:slug'
   if (p.startsWith('/admin')) return '/admin'
@@ -152,7 +153,8 @@ export async function handleAnalyticsEvent(c: Context<{ Bindings: Env }>) {
   try {
     const text = await c.req.text()
     if (text) {
-      body = JSON.parse(text)
+      const parsed: unknown = JSON.parse(text)
+      if (parsed && typeof parsed === 'object') body = parsed
     }
   } catch {
     // Graceful fallback to default empty body

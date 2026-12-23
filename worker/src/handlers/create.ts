@@ -8,6 +8,7 @@ import { validateMime } from '../lib/mime'
 import { log } from '../lib/logger'
 import { notifyRoom } from '../lib/notify'
 import { normalizeNewlines } from '../lib/text'
+import { collectFiles, stringField, textField } from '../lib/files'
 import type { Entry, FileItem } from '../lib/types'
 import { FILE_TTL_SECONDS } from '../lib/big'
 import { claimUpload } from './big'
@@ -39,18 +40,18 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
       return c.json({ error: 'invalid_form' }, 400)
     }
 
-    const type     = form.get('type') as string | null
-    const editCode = form.get('editCode') as string | null
-    const rawSlug  = (form.get('slug') as string | null)?.trim().toLowerCase() || ''
-    const ttlStr   = form.get('ttl') as string | null
+    const type     = stringField(form, 'type')
+    const editCode = stringField(form, 'editCode')
+    const rawSlug  = stringField(form, 'slug')?.trim().toLowerCase() || ''
+    const ttlStr   = stringField(form, 'ttl')?.trim()
 
     // Parse custom TTL (seconds)
     let ttlSeconds: number | null = null
     if (ttlStr && ttlStr !== 'permanent') {
-      const parsed = parseInt(ttlStr, 10)
-      if (!isNaN(parsed) && parsed >= 60 && parsed <= 2_592_000) {
-        ttlSeconds = parsed
-      }
+      // Refuse a lifetime we cannot honour: quietly keeping the clip forever is the opposite of what was asked
+      const parsed = /^\d{1,9}$/.test(ttlStr) ? Number(ttlStr) : NaN
+      if (!(parsed >= 60 && parsed <= 2_592_000)) return c.json({ error: 'invalid_ttl', message: 'ttl must be 60 to 2592000 seconds, or "permanent".' }, 400)
+      ttlSeconds = parsed
     }
 
     // ── Validate edit code ───────────────────────────────────────────────────
@@ -88,18 +89,7 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
 
     // ── Build entry ──────────────────────────────────────────────────────────
     const now       = Date.now()
-    const rawFiles  = form.getAll('files')
-    const rawSingle = form.getAll('file')
-    const fileList: File[] = []
-
-    for (const item of [...rawFiles, ...rawSingle]) {
-      if (item && typeof item === 'object' && typeof (item as File).arrayBuffer === 'function' && (item as File).size > 0) {
-        const f = item as File
-        if (!fileList.some((ex) => ex.name === f.name && ex.size === f.size)) {
-          fileList.push(f)
-        }
-      }
-    }
+    const fileList  = collectFiles(form)
 
     const isFile    = type === 'file' || fileList.length > 0
     const PERMANENT_MS    = 3_153_600_000_000 // 100 Years (Permanent for text)
@@ -107,14 +97,16 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
     let expiresAt: number
     let fileExpiresAt: number | undefined = undefined
 
-    const content = normalizeNewlines(form.get('content') as string | null)
+    const content = normalizeNewlines(await textField(form, 'content'))
     const hasContent = content !== null && content.trim().length > 0
+    // Checked before anything is stored or claimed, so a refused clip leaves nothing behind
+    if (content !== null && hasContent && new TextEncoder().encode(content).length > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
 
     if (ttlSeconds !== null) {
       expiresAt = now + (ttlSeconds * 1000)
       if (isFile) {
-        // Files always expire after 2 hours, independently of entry expiration
-        fileExpiresAt = now + (FILE_TTL_SECONDS * 1000)
+        // Files last 2 hours, or as long as the clip when that is shorter
+        fileExpiresAt = Math.min(expiresAt, now + (FILE_TTL_SECONDS * 1000))
       }
     } else {
       // Default behavior
@@ -150,19 +142,16 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
 
 
     // ── Files already uploaded to the file bucket (too big for KV) ────────────
-    const bundleId = ((form.get('bundleId') as string | null) ?? '').trim()
+    const bundleId = (stringField(form, 'bundleId') ?? '').trim()
     if (bundleId) {
       if (fileList.length > 0) return c.json({ error: 'invalid_request' }, 400)
       const until = Math.min(entry.expiresAt, now + FILE_TTL_SECONDS * 1000)
-      const claimed = await claimUpload(c.env, bundleId, form.get('bundleToken') as string | null, slug, until)
+      const claimed = await claimUpload(c.env, bundleId, stringField(form, 'bundleToken'), slug, until)
       if ('error' in claimed) return c.json({ error: claimed.error }, claimed.error === 'bundle_forbidden' ? 403 : 400)
       entry.type = 'file'
       entry.fileExpiresAt = undefined // that field is for files kept in KV
       entry.bundles = [bundleFromRecord(claimed, until)]
-      if (content && content.trim()) {
-        if (new TextEncoder().encode(content).length > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
-        entry.content = content
-      }
+      if (content && hasContent) entry.content = content
       await putEntry(c.env.PASTE_KV, entry)
       c.executionCtx?.waitUntil(notifyRoom(c.env, slug))
       await log('entry.created', { slug, type: 'file', bundle: claimed.slug, fileCount: claimed.files.length }, c.env)
@@ -171,11 +160,7 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
 
     // ── Handle TEXT entry ─────────────────────────────────────────────────────
     if (entry.type === 'text') {
-      const content = normalizeNewlines(form.get('content') as string | null)
-      if (!content?.trim()) return c.json({ error: 'no_content' }, 400)
-
-      const byteLength = new TextEncoder().encode(content).length
-      if (byteLength > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
+      if (!content || !hasContent) return c.json({ error: 'no_content' }, 400)
 
       entry.content = content
       await putEntry(c.env.PASTE_KV, entry)
@@ -228,11 +213,7 @@ export async function handleCreate(c: Context<{ Bindings: Env }>) {
     entry.fileSize = totalSize
     entry.files    = processedFiles
 
-    if (content && content.trim()) {
-      const byteLength = new TextEncoder().encode(content).length
-      if (byteLength > MAX_TEXT_BYTES) return c.json({ error: 'text_too_large' }, 400)
-      entry.content = content
-    }
+    if (content && hasContent) entry.content = content
 
     await putEntry(c.env.PASTE_KV, entry)
 

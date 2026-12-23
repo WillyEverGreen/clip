@@ -241,6 +241,12 @@ export default function ViewPage() {
 
       const sessionPass = (slug ? sessionStorage.getItem('clip_decrypt_' + slug) : null) || decryptPassword
       const isEnc = entry?.content ? isEncrypted(entry.content) : false
+      // Without the password the file would be stored readable inside a locked clip
+      if (isEnc && !sessionPass) {
+        setPastedFiles(list)
+        setAttachError('Unlock this clip with its password first, then attach the file.')
+        return
+      }
 
       for (const f of list) {
         let fileObj = f
@@ -248,7 +254,6 @@ export default function ViewPage() {
           fileObj = await encryptFile(f, sessionPass)
         }
         form.append('files', fileObj)
-        form.append('file', fileObj)
       }
 
       await updateEntryWithProgress(slug, form, () => {})
@@ -380,6 +385,11 @@ export default function ViewPage() {
         }
       }
 
+      if (isEnc && decryptedContent === null) {
+        setHostLiveError('Please unlock this clip first.')
+        return
+      }
+
       // Configure room security. A LivePad that is already protected can only be changed by
       // presenting its current password, so work that out instead of always failing.
       const live = await getLiveState(slug).catch(() => null)
@@ -450,11 +460,21 @@ export default function ViewPage() {
             fileSize: entry.fileSize || 0,
           }] : [])
 
-      await seedLiveRoom(
-        slug,
-        displayContent || entry?.content || '',
-        entryFiles
-      )
+      // A locked clip's files are encrypted with the clip's password. For a pad with another password (or none) they
+      // have to be opened and stored again, or nobody in the pad could read them.
+      const clipPass = decryptPassword || sessionStorage.getItem('clip_decrypt_' + slug) || ''
+      const reopen = isEnc && entryFiles.length > 0 && effectivePassword !== clipPass
+      const padText = displayContent === '{"file_lock":true}' ? '' : displayContent || entry?.content || ''
+      await seedLiveRoom(slug, padText, reopen ? [] : entryFiles)
+      if (reopen) {
+        for (const f of entryFiles) {
+          const res = await fetch(fileUrl(slug, f.id))
+          const dec = res.ok ? await decryptFileBuffer(await res.arrayBuffer(), clipPass) : null
+          if (!dec) throw new Error(`Could not open "${f.fileName}" from this clip.`)
+          const plain = new File([dec.blob], dec.fileName, { type: dec.fileMime })
+          await uploadLiveFile(slug, effectivePassword ? await encryptFile(plain, effectivePassword) : plain)
+        }
+      }
 
       // If user had pasted files, upload them directly to the LivePad
       if (pastedFiles && pastedFiles.length > 0) {
@@ -506,23 +526,23 @@ export default function ViewPage() {
 
   // CLI Upload commands (Windows first, then Linux/macOS)
   const uploadCurlText = cliOs === 'windows'
-    ? `curl.exe -X POST ${uploadOrigin}/api/entry ^
+    ? `curl.exe -L -X POST ${uploadOrigin}/api/entry ^
   -F "type=text" ^
-  -F "content=@yourfile.txt" ^
+  -F "content=<yourfile.txt" ^
   -F "editCode=YourSecret" ^
   -F "ttl=86400"`
-    : `curl -X POST ${uploadOrigin}/api/entry \\
+    : `curl -L -X POST ${uploadOrigin}/api/entry \\
   -F "type=text" \\
-  -F "content=@yourfile.txt" \\
+  -F "content=<yourfile.txt" \\
   -F "editCode=YourSecret" \\
   -F "ttl=86400"`
 
   const uploadCurlFile = cliOs === 'windows'
-    ? `curl.exe -X POST ${uploadOrigin}/api/entry ^
+    ? `curl.exe -L -X POST ${uploadOrigin}/api/entry ^
   -F "type=file" ^
   -F "files=@photo.jpg" ^
   -F "editCode=YourSecret"`
-    : `curl -X POST ${uploadOrigin}/api/entry \\
+    : `curl -L -X POST ${uploadOrigin}/api/entry \\
   -F "type=file" \\
   -F "files=@photo.jpg" \\
   -F "editCode=YourSecret"`

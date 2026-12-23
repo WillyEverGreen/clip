@@ -4,6 +4,43 @@ This document serves as a permanent reference archive of all architectural updat
 
 ---
 
+## 🗓️ December 2026: Full feature audit
+
+**Security and privacy**
+* Anyone could delete the files of any clip through the Live Pad delete routes, without the edit code. Those routes now only delete files uploaded to the pad.
+* Removing the first file of a clip left it downloadable at `/f/<slug>`. It is now gone at once.
+* Deleting a clip (or letting it expire) left its text readable in the Live Pad copy made when somebody opened `/live/<slug>`. An untouched copy now goes with the clip; a pad people worked in stays.
+* Edit codes and room passwords could be guessed without limit. Now 20 tries per 2 minutes per network (for rooms only wrong tries count).
+* A locked but empty pad accepted text from anybody. Files shared from a phone into a locked pad were stored unencrypted.
+* Uploaded HTML and SVG are only served as downloads; lookalike origins such as `localhost.evil.com` are refused; the admin key is no longer put in links.
+
+**Data loss**
+* A refused edit (wrong file type, too large) had already deleted the existing files. Everything is now checked before anything is deleted.
+* Two different files with the same name and size: the second was silently dropped. Empty files too.
+* Saving a pad skipped files it could not read and still reported success. It now stops and says which file.
+* Editing a files-only clip cut its lifetime to 2 hours. It now keeps its expiry.
+
+**Broken features**
+* Text over about 125 KB could not be password-locked (stack overflow).
+* The upload commands shown under Terminal CLI did not work: text gave a server error, and the 302 on `/api/*` turned uploads into reads. Fixed in the worker, in the commands and in `_redirects` (307).
+* Most MP4 files (any with a first box that is not 24 or 28 bytes) were refused as "type does not match".
+* `/r/<slug>` returned the attached file instead of the text, and "expired" once the files were gone.
+* PDF previews, video seeking (byte ranges), non-English file names in zips, JSON arrays in code blocks (rendered as math), and an unsupported `ttl` (silently kept the clip forever, now refused with `invalid_ttl`).
+* Files were uploaded twice in every form, doubling upload time.
+* Analytics kept raw views forever; days older than 30 are now summed up and deleted by the scheduled job.
+
+**Live Pad passwords**
+* Setting or changing a password signed every connection out without telling anyone: everything typed afterwards, even by the person who set it, was lost. Everyone who knows the password now stays connected; others get the unlock screen.
+* Files are moved to the new password (or unlocked when the pad is made public). They used to stay locked with the old one. The same goes for hosting a locked clip as a pad with a different password.
+* The room password is no longer sent to the server, only proof of it. The ZIP of a locked pad, which never worked, is now built in the browser.
+* Text over 2 MB is stored in pieces, below Cloudflare's limit for one stored value.
+
+**Dependencies:** hono, dompurify and react-router updated; no known advisories in anything shipped.
+
+**Tests:** `test-audit.mjs`, `e2e-audit.mjs` and `e2e-audit-browser.mjs`; see `docs/TESTING.md`.
+
+---
+
 ## 🗓️ October 2026: Any number of files, up to 500 MB per link
 
 * **One flow:** the File tab takes any number of files, up to 500 MB in total, on your own custom URL with your edit code. There is no separate "large file" path and no 25 MB rule visible to users.

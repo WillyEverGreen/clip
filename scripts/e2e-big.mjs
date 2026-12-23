@@ -145,7 +145,7 @@ await test('the command-line file link hands over to a short-lived, forced-downl
   const d = await api(`/api/big/${main.slug}/download?n=3`, { redirect: 'manual' })
   assert.equal(d.status, 302)
   const loc = d.headers.get('location')
-  assert.match(loc, /backblazeb2\.com\//)
+  assert.match(loc, /backblazeb2\.com\/|^http:\/\/127\.0\.0\.1:/)
   assert.match(loc, /response-content-disposition=attachment/)
   assert.match(loc, /X-Amz-Expires=300/)
   assert.equal((await api(`/api/big/${main.slug}/download?n=9`, { redirect: 'manual' })).status, 404)

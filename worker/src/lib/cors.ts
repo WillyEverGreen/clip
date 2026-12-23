@@ -1,5 +1,16 @@
 import { cors } from 'hono/cors'
 
+/** The site itself, its Pages previews, and local development. Compares host names, never substrings of the origin. */
+export function isAllowedOrigin(origin: string, configuredOrigin?: string): boolean {
+  if (!origin) return false
+  if (origin === configuredOrigin) return true
+  let url: URL
+  try { url = new URL(origin) } catch { return false }
+  const host = url.hostname
+  if (host === 'localhost' || host === '127.0.0.1') return true
+  return url.protocol === 'https:' && (host.endsWith('.pages.dev') || host.endsWith('.foo.ng'))
+}
+
 /**
  * Flexible CORS — allows local development and production Pages domain.
  */
@@ -7,14 +18,7 @@ export function strictCors(configuredOrigin?: string) {
   return cors({
     origin: (reqOrigin) => {
       if (!reqOrigin) return configuredOrigin || '*'
-      if (
-        reqOrigin.includes('localhost') ||
-        reqOrigin.endsWith('.pages.dev') ||
-        reqOrigin.endsWith('.foo.ng') ||
-        reqOrigin === configuredOrigin
-      ) {
-        return reqOrigin
-      }
+      if (isAllowedOrigin(reqOrigin, configuredOrigin)) return reqOrigin
       return configuredOrigin || '*'
     },
     allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -25,6 +29,7 @@ export function strictCors(configuredOrigin?: string) {
       'x-pass',
       'x-manage-token',
       'x-auth-hash',
+      'Range',
       'If-None-Match',
       'Cache-Control',
       'Pragma',
@@ -32,7 +37,7 @@ export function strictCors(configuredOrigin?: string) {
       'Origin',
       'X-Requested-With',
     ],
-    exposeHeaders: ['ETag', 'Content-Disposition', 'Content-Length'],
+    exposeHeaders: ['ETag', 'Content-Disposition', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'Retry-After'],
     maxAge: 86400, // 24h preflight cache
   })
 }

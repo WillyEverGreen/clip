@@ -31,7 +31,7 @@ export default function EditPage() {
   const [step,      setStep]      = useState<Step>('verify')
   const [code,      setCode]      = useState('')
   const [verifying, setVerifying] = useState(false)
-  const [codeError, setCodeError] = useState(false)
+  const [codeError, setCodeError] = useState<string | null>(null)
   const verifyRef = useRef<HTMLDivElement>(null)
 
   // Step 2 — edit
@@ -159,13 +159,21 @@ export default function EditPage() {
     e.preventDefault()
     if (!slug || !code) return
     setVerifying(true)
-    setCodeError(false)
-    const valid = await verifyEditCode(slug, code)
+    setCodeError(null)
+    let valid = false
+    let problem = 'Incorrect edit code. Please try again.'
+    try {
+      valid = await verifyEditCode(slug, code)
+    } catch (err) {
+      problem = (err as ApiError)?.error === 'rate_limited'
+        ? 'Too many tries. Please wait a couple of minutes and try again.'
+        : 'Could not check the edit code. Check your connection and try again.'
+    }
     setVerifying(false)
     if (valid) {
       setStep('edit')
     } else {
-      setCodeError(true)
+      setCodeError(problem)
       verifyRef.current?.classList.remove('animate-shake')
       void verifyRef.current?.offsetWidth // reflow
       verifyRef.current?.classList.add('animate-shake')
@@ -245,10 +253,7 @@ export default function EditPage() {
         } else {
           filesToUpload.push(...newFiles)
         }
-        filesToUpload.forEach((f) => {
-          form.append('files', f)
-          form.append('file', f)
-        })
+        filesToUpload.forEach((f) => form.append('files', f))
       }
 
       try {
@@ -280,8 +285,11 @@ export default function EditPage() {
     try {
       await deleteEntry(slug, code)
       navigate('/')
-    } catch {
+    } catch (err) {
       setDeleting(false)
+      setEditError((err as ApiError)?.error === 'rate_limited'
+        ? 'Too many deletions from this network. Please wait a couple of minutes and try again.'
+        : 'Could not delete this link. Please try again.')
     }
   }
 
@@ -311,10 +319,10 @@ export default function EditPage() {
                   placeholder="Your secret edit code"
                   value={code}
                   maxLength={128}
-                  onChange={e => { setCode(e.target.value); setCodeError(false) }}
+                  onChange={e => { setCode(e.target.value); setCodeError(null) }}
                   style={{ borderColor: codeError ? '#ffffff' : undefined }}
                 />
-                {codeError && <p className="error-msg">Incorrect edit code. Please try again.</p>}
+                {codeError && <p className="error-msg">{codeError}</p>}
               </div>
               <button
                 type="submit"

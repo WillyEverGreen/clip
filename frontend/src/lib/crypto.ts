@@ -45,6 +45,13 @@ export interface EncryptedPayload {
   ciphertext: string
 }
 
+/** Base64 in slices: spreading a large array into one call overflows the stack (at about 125 KB). */
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
 /** Encrypts a plaintext string with AES-256-GCM using the given password. */
 export async function encryptContent(plaintext: string, password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(16)))
@@ -56,9 +63,9 @@ export async function encryptContent(plaintext: string, password: string): Promi
 
   const payload: EncryptedPayload = {
     encrypted: true,
-    iv:         btoa(String.fromCharCode(...iv)),
-    salt:       btoa(String.fromCharCode(...salt)),
-    ciphertext: btoa(String.fromCharCode(...new Uint8Array(cipherBuf))),
+    iv:         toBase64(iv),
+    salt:       toBase64(salt),
+    ciphertext: toBase64(new Uint8Array(cipherBuf)),
   }
   return JSON.stringify(payload)
 }

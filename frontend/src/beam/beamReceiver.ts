@@ -774,6 +774,12 @@ export class BeamReceiver {
   private onChunk(chunk: Uint8Array): void {
     const x = this.x
     if (!x || !x.started || !x.writer || !x.hasher) return
+    if (x.received + chunk.byteLength > x.size) {
+      // More than was offered and accepted: never keep writing a sender's extra data to disk
+      this.sendChannel({ t: 'cancel_file', f: x.f })
+      this.failFile(x, 'The sender sent more data than the file it offered, so it was discarded.')
+      return
+    }
     x.received += chunk.byteLength
     x.batch.push(chunk)
     x.batchBytes += chunk.byteLength

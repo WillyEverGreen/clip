@@ -6,7 +6,7 @@
   },
   {
     "q": "How does encryption work?",
-    "a": "When you set a password, your text and files are encrypted in your browser with PBKDF2 + AES-256-GCM before upload. The server only ever stores ciphertext and never sees the password. Without a password, shares are stored as they are.",
+    "a": "When you set a password, your text and files are encrypted in your browser with PBKDF2 + AES-256-GCM before upload. The server only ever stores ciphertext and never sees the password. In a Live Pad, a password encrypts the files and controls who can open the room; the shared text itself is synced through our server and is not encrypted. Without a password, shares are stored as they are.",
     "group": "Sharing"
   },
   {

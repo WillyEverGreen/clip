@@ -267,10 +267,13 @@ await test('Full CRUD + CRLF normalization + multi-file + ETag 304 + Edit/Delete
   const view200 = await callApp('/api/entry/suite-crud-1', env, { headers: { 'If-None-Match': etag } })
   assert.equal(view200.status, 200)
 
-  // Raw CLI route (/r/:slug): for file entries serves first file; verify text-only CRLF & /z ZIP too
-  const rawFileRes = await callApp('/r/suite-crud-1', env)
-  assert.equal(rawFileRes.status, 200)
-  assert.equal(await rawFileRes.text(), 'hello-txt')
+  // Raw CLI route (/r/:slug) prints the text even when files are attached; /f/:slug serves the first file
+  const rawMixedRes = await callApp('/r/suite-crud-1', env)
+  assert.equal(rawMixedRes.status, 200)
+  assert.equal(await rawMixedRes.text(), 'lineA\nlineB\n')
+  const firstFileRes = await callApp('/f/suite-crud-1', env)
+  assert.equal(firstFileRes.status, 200)
+  assert.equal(await firstFileRes.text(), 'hello-txt')
   const file2Res = await callApp(`/api/entry/suite-crud-1/file?id=${encodeURIComponent(readJson.files[1].id)}`, env)
   assert.equal(file2Res.status, 200)
   assert.equal(await file2Res.text(), '{"k":1}')

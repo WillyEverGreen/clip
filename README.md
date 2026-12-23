@@ -42,7 +42,7 @@
   - **Hard to break**: heartbeat and ICE restart repair a flaky connection, the screen is kept awake, and if it does drop, **Reconnect** (or the automatic retry) continues from where it stopped, even after a reload in Chrome and Edge. Optional TURN relay for strict networks.
   - **Verified**: SHA-256 is checked on both ends, and a damaged file is caught instead of saved.
 - ⚡ **Real-Time Live Pad (`/live/:slug`)**: Collaborative notepad and live file room with instant WebSocket sync (Cloudflare Durable Objects). Several people can type together with multi-cursor and random cute names like *Mochi* or *Biscuit*, without overwriting each other.
-- 🔒 **Zero-Knowledge Encryption**: Browser-side **PBKDF2 + AES-256-GCM** for pastes, files, edits, and live rooms. The server never sees your password or plaintext.
+- 🔒 **Zero-Knowledge Encryption**: Browser-side **PBKDF2 + AES-256-GCM** for locked pastes and their files, and for files in a locked Live Pad. The site never sends your password, so the server only holds ciphertext. The one exception is the text of a Live Pad: the server merges everyone's typing, so a room password controls who can open it but does not encrypt the text. (Adding `?pass=` to a `curl` link sends the password so the server can decrypt for you.)
 - 🕒 **Flexible Expiry**: `10 Minutes`, `1 Hour`, `6 Hours` *(Default)*, `1 Day`, `7 Days`, `30 Days`, or `Permanent` for text (attached files are deleted 2 hours after upload).
 - 💻 **Terminal / CLI**: Fetch pastes and files from Linux, macOS, or Windows with simple `curl` commands, plus a 1-command ZIP download.
 - ⚡ **Edge-Powered**: Cloudflare Workers + KV + Durable Objects + Pages for fast global responses.

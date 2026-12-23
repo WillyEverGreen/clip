@@ -1,14 +1,11 @@
 import type { Context } from 'hono'
 import { pruneExpiredBundles } from '../lib/bundles'
 import { releaseUpload } from './big'
-import type { Env } from '../lib/types'
+import type { Entry, Env } from '../lib/types'
+import { bytesResponse, contentDisposition, safeMime } from '../lib/files'
 import { getEntry, putEntry, toPublic, getFileKV, deleteFileKV, getViews, incrementViewsKV } from '../lib/kv'
 import { isEncrypted, decryptContent, isEncryptedFileBuffer, decryptFileArrayBuffer } from '../lib/crypto'
 import { notifyRoom } from '../lib/notify'
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 128)
-}
 
 // ── ETag helpers ──────────────────────────────────────────────────────────────
 
@@ -29,11 +26,47 @@ function isNotModified(req: Request, etag: string): boolean {
   return ifNoneMatch === etag || ifNoneMatch === '*'
 }
 
+// ── Self-heal ─────────────────────────────────────────────────────────────────
+
+/**
+ * Drops files whose time is up from `entry` (KV files and file-bucket uploads). The stored entry, the
+ * leftover bytes and other viewers are brought up to date in the background.
+ */
+function selfHeal(c: Context<{ Bindings: Env }>, slug: string, entry: Entry): void {
+  const expiredBundles = pruneExpiredBundles(entry)
+  const filesExpired = !!entry.hasFile && !!entry.fileExpiresAt && Date.now() > entry.fileExpiresAt
+  if (!expiredBundles.length && !filesExpired) return
+
+  const goneIds = filesExpired ? (entry.files ?? []).map((f) => f.id) : []
+  if (filesExpired) {
+    entry.hasFile = false
+    entry.fileName = undefined
+    entry.fileMime = undefined
+    entry.fileSize = undefined
+    entry.files = undefined
+    entry.fileExpiresAt = undefined
+  }
+  // What is left of a text-and-files clip is a text clip
+  if (entry.content && !entry.hasFile && !entry.bundles?.length) entry.type = 'text'
+  entry.updatedAt = Date.now()
+  const updatedAt = entry.updatedAt
+
+  c.executionCtx?.waitUntil((async () => {
+    for (const id of expiredBundles) await releaseUpload(c.env, id)
+    if (filesExpired) {
+      await deleteFileKV(c.env.PASTE_KV, slug)
+      for (const id of goneIds) await deleteFileKV(c.env.PASTE_KV, slug, id)
+    }
+    await putEntry(c.env.PASTE_KV, entry)
+    await notifyRoom(c.env, slug, updatedAt)
+  })())
+}
+
 // ── GET /api/entry/:slug/file ─────────────────────────────────────────────────
 
 export async function handleReadFile(c: Context<{ Bindings: Env }>) {
   const slug   = c.req.param('slug') ?? ''
-  const fileId = c.req.query('fileId') || c.req.query('id')
+  const wantedId = c.req.query('fileId') || c.req.query('id')
   if (!slug) return c.json({ error: 'not_found' }, 404)
   const entry = await getEntry(c.env.PASTE_KV, slug)
 
@@ -55,13 +88,13 @@ export async function handleReadFile(c: Context<{ Bindings: Env }>) {
   let fileMime = entry.fileMime ?? 'application/octet-stream'
   let fileSize = entry.fileSize ?? 0
 
-  if (fileId && entry.files && entry.files.length > 0) {
-    const item = entry.files.find(f => f.id === fileId)
-    if (item) {
-      fileName = item.fileName
-      fileMime = item.fileMime
-      fileSize = item.fileSize
-    }
+  // Without an id this is the clip's first file. Only clips from before several files were possible have no list.
+  const item = entry.files?.length ? (wantedId ? entry.files.find(f => f.id === wantedId) : entry.files[0]) : undefined
+  if (entry.files?.length && !item) return c.json({ error: 'not_found' }, 404)
+  if (item) {
+    fileName = item.fileName
+    fileMime = item.fileMime
+    fileSize = item.fileSize
   }
 
   // ── ETag / 304 for file downloads ─────────────────────────────────────────
@@ -73,7 +106,9 @@ export async function handleReadFile(c: Context<{ Bindings: Env }>) {
     })
   }
 
-  const fileData = await getFileKV(c.env.PASTE_KV, slug, fileId)
+  // The first file of an old clip may exist only under the clip's own key
+  const fileData = await getFileKV(c.env.PASTE_KV, slug, item?.id)
+    ?? (item && item === entry.files?.[0] ? await getFileKV(c.env.PASTE_KV, slug) : null)
   if (!fileData) return c.json({ error: 'not_found' }, 404)
 
   let serveData = fileData
@@ -85,24 +120,18 @@ export async function handleReadFile(c: Context<{ Bindings: Env }>) {
         serveData = dec.buffer
         fileName = dec.fileName
         fileMime = dec.fileMime
-        fileSize = dec.fileSize
       } else {
         return c.text(`Error: Incorrect password for encrypted file in /${slug}.\n`, 401)
       }
     }
   }
 
-  const safeName = sanitizeFilename(fileName)
-
-  return new Response(serveData, {
-    headers: {
-      'Content-Type':        fileMime,
-      'Content-Disposition': `attachment; filename="${safeName}"`,
-      'Content-Length':      String(fileSize || serveData.byteLength),
-      'ETag':                etag,
-      'Cache-Control':       'no-cache, must-revalidate',
-      'Pragma':              'no-cache',
-    },
+  return bytesResponse(c.req.raw, serveData, {
+    'Content-Type':        safeMime(fileMime),
+    'Content-Disposition': contentDisposition('attachment', fileName),
+    'ETag':                etag,
+    'Cache-Control':       'no-cache, must-revalidate',
+    'Pragma':              'no-cache',
   })
 }
 
@@ -116,46 +145,7 @@ export async function handleReadRaw(c: Context<{ Bindings: Env }>) {
   if (!entry) return c.text('Not found', 404)
   if (!entry.isPermanent && Date.now() > entry.expiresAt) return c.text('Expired', 404)
 
-  // Self-heal: drop uploads in the file bucket whose time is up
-  const expiredBundles = pruneExpiredBundles(entry)
-  if (expiredBundles.length) {
-    entry.updatedAt = Date.now()
-    c.executionCtx?.waitUntil((async () => {
-      for (const id of expiredBundles) await releaseUpload(c.env, id)
-      await putEntry(c.env.PASTE_KV, entry)
-      await notifyRoom(c.env, slug, entry.updatedAt)
-    })())
-  }
-
-  // Self-heal: clear expired files and notify other clients
-  if (entry.fileExpiresAt && Date.now() > entry.fileExpiresAt && entry.hasFile) {
-    const wasFile = entry.hasFile
-    entry.hasFile = false
-    entry.fileName = undefined
-    entry.fileMime = undefined
-    entry.fileSize = undefined
-    entry.files = undefined
-    entry.fileExpiresAt = undefined
-    entry.updatedAt = Date.now()
-    
-    // Delete file blobs from KV to free storage immediately
-    if (wasFile) {
-      c.executionCtx?.waitUntil((async () => {
-        await deleteFileKV(c.env.PASTE_KV, slug)
-        if (entry.files) {
-          for (const f of entry.files) {
-            await deleteFileKV(c.env.PASTE_KV, slug, f.id)
-          }
-        }
-      })())
-    }
-    
-    // Non-blocking: self-heal write and SSE notification
-    c.executionCtx?.waitUntil((async () => {
-      await putEntry(c.env.PASTE_KV, entry)
-      await notifyRoom(c.env, slug, entry.updatedAt)
-    })())
-  }
+  selfHeal(c, slug, entry)
 
   // ── ETag / 304 for raw text ────────────────────────────────────────────────
   const etag = makeETag(slug, entry.updatedAt ?? entry.createdAt)
@@ -175,9 +165,8 @@ export async function handleReadRaw(c: Context<{ Bindings: Env }>) {
   // ── Increment view count non-blocking without overwriting entry document ──
   c.executionCtx?.waitUntil(incrementViewsKV(c.env.PASTE_KV, slug, entry.views ?? 0))
 
-  if (entry.type === 'file' || (!entry.content && (entry.hasFile || entry.bundles?.length))) {
-    return handleReadFile(c)
-  }
+  // A clip with text prints its text, whatever is attached to it; a files-only clip hands over its first file
+  if (!entry.content && (entry.type === 'file' || entry.hasFile || entry.bundles?.length)) return handleReadFile(c)
 
   const textContent = entry.content ?? ''
 
@@ -224,46 +213,7 @@ export async function handleRead(c: Context<{ Bindings: Env }>) {
   if (!entry) return c.json({ error: 'not_found' }, 404)
   if (!entry.isPermanent && Date.now() > entry.expiresAt) return c.json({ error: 'expired' }, 404)
 
-  // Self-heal: drop uploads in the file bucket whose time is up
-  const expiredBundles = pruneExpiredBundles(entry)
-  if (expiredBundles.length) {
-    entry.updatedAt = Date.now()
-    c.executionCtx?.waitUntil((async () => {
-      for (const id of expiredBundles) await releaseUpload(c.env, id)
-      await putEntry(c.env.PASTE_KV, entry)
-      await notifyRoom(c.env, slug, entry.updatedAt)
-    })())
-  }
-
-  // Self-heal: clear expired files and notify other clients
-  if (entry.fileExpiresAt && Date.now() > entry.fileExpiresAt && entry.hasFile) {
-    const wasFile = entry.hasFile
-    entry.hasFile = false
-    entry.fileName = undefined
-    entry.fileMime = undefined
-    entry.fileSize = undefined
-    entry.files = undefined
-    entry.fileExpiresAt = undefined
-    entry.updatedAt = Date.now()
-    
-    // Delete file blobs from KV to free storage immediately
-    if (wasFile) {
-      c.executionCtx?.waitUntil((async () => {
-        await deleteFileKV(c.env.PASTE_KV, slug)
-        if (entry.files) {
-          for (const f of entry.files) {
-            await deleteFileKV(c.env.PASTE_KV, slug, f.id)
-          }
-        }
-      })())
-    }
-    
-    // Non-blocking: self-heal write and SSE notification
-    c.executionCtx?.waitUntil((async () => {
-      await putEntry(c.env.PASTE_KV, entry)
-      await notifyRoom(c.env, slug, entry.updatedAt)
-    })())
-  }
+  selfHeal(c, slug, entry)
 
   const userAgent = c.req.header('user-agent')?.toLowerCase() || ''
   const accept = c.req.header('accept')?.toLowerCase() || ''

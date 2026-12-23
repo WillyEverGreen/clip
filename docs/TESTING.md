@@ -6,6 +6,9 @@ Unit-level suites run anywhere; the rest need the site and worker running locall
 |---|---|---|---|
 | Unit | `npm test` (part 1) | Helpers and core logic (54 checks) | nothing |
 | OT | `npm test` (part 2) | Text merge correctness, randomized multi-client runs (16 checks) | nothing |
+| Audit regressions | `npm test` (last part) | The real modules behind the bugs found in the December 2026 audit: locking large text, upload parsing, file signatures, zip names, download headers, byte ranges, allowed origins, analytics retention, math vs. code, and the Live Pad room's lifetime (22 checks) | nothing |
+| Audit API | `node scripts/e2e-audit.mjs` (in `npm run test:e2e`) | What a stranger, a flaky client or an odd file can do to a real worker: deleting other people's files, guessing codes, malformed bodies, refused edits, the curl upload commands, clip and pad deletion (19 checks). Refuses to run against anything but localhost | worker on `8787` |
+| Audit browser | `node scripts/e2e-audit-browser.mjs` (in `npm run test:browser`) | Real Chrome: locking 300 KB of text, PDF preview on clips and pads, code blocks, edit-code messages, switching pads, saving a pad with an unreadable file, a Beam sender that sends too much, changing a pad's password (9 checks) | Vite on `5199` and worker on `8787` |
 | Site API | `npm run test:e2e` (part 1) | Every HTTP route: create, edit, expiry, verify, delete, uploads, zip, live passwords (31 checks) | worker on `127.0.0.1:8787` |
 | Live pad | `npm run test:e2e` (part 2) | Real-time sync against the worker (8 checks) | worker on `8787`, `BASE=ws://127.0.0.1:8787` |
 | Beam logic | `npm test` (part 3) | Beam room (pairing, routing, names, fuzz) and speed / time-left maths (69 checks, incl. the nearby lobby and the held-room rules) | nothing |
@@ -15,6 +18,10 @@ Unit-level suites run anywhere; the rest need the site and worker running locall
 | File-bucket browser | `node scripts/e2e-big-browser.mjs` | Real Chrome through the real pages: three files on a custom URL listed one by one, per-file download and Download all as a zip (or the daily-limit message), adding and removing files in the editor, a taken URL caught before uploading, over-500 MB and password-lock refusals, small sets keep the normal flow (6 checks). Also runs against the live site with `UI=https://clip.foo.ng` | worker on `8787`, Vite on `5199` (or the live site) |
 | Browser | `npm run test:browser` (part 1) | Real Chrome, driving the UI (38 checks) | Vite on `5199` and worker on `8787` |
 | Beam browser | `npm run test:browser` (part 2) | Many Chrome pages: 200 MB transfer with SHA-256 check and speed / time-left accuracy, 1 to 8 receivers, names, nearby radar and invites, corruption, cancel, disconnects, odd files, blocked network, phone width (39 checks, incl. 9 reconnect/resume) | Vite on `5199` and worker on `8787` |
+
+## Large files without the real bucket
+
+`node scripts/fake-storage.mjs` stands in for Backblaze B2: no keys, no network, no daily allowance. The file's header has the `wrangler dev` flags that point a worker at it. Both `e2e-big.mjs` and `e2e-big-browser.mjs` pass against it. It does not check signatures or the bucket's own CORS and lifecycle rules, so run them against the real bucket after changing those.
 
 ## Running everything locally
 
@@ -31,6 +38,9 @@ Run one test with `ONLY="film" npm run test:browser` (matches part of a test nam
 The browser suite uses the installed Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`. Override with `CHROME=...`.
 
 ## Notes that will save time
+
+- **`run-tests.js`, `test-all-perspectives.js` and `test-all-link-types.mjs` test copies of the logic** written inside the test files, not the app's own modules, so they stay green when the app breaks. Add new checks to a suite that imports the real code (`test-audit.mjs`, `test-production-suite.mjs`) or talks to a real worker.
+- **Placeholder admin module:** without the private `worker/src/handlers/admin.ts` the admin check in `e2e-site-api.mjs` fails (404 instead of 401), as do 3 in `test-analytics-api.mjs` and 2 in `e2e-analytics.mjs`; without `worker/src/9ai/handler.ts`, 2 in `test-production-suite.mjs`.
 
 - **Rate limit:** the worker allows 10 clip creates per 2 minutes per IP. The API and browser suites give each request or browser context its own fake `CF-Connecting-IP` so they don't trip it. That header is only added against localhost; production sits behind Cloudflare, which sets it itself and rejects client-supplied values.
 - **Production:** the API suite can't run against production because of the rate limit. Production is checked with curl smoke tests (health, pages, admin locked 401, quote proxy, new slug).
